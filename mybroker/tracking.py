@@ -66,6 +66,7 @@ def instruction_markers(text: str) -> list[str]:
     return [name for _, name in hits] if sum(w for w, _ in hits) >= FLAG_SCORE else []
 
 
+ENCODED = ", hidden with base64/hex encoding"
 BASE64_TOKEN = re.compile(r"[A-Za-z0-9+/_-]{12,}={0,2}")
 HEX_TOKEN = re.compile(r"\b(?:[0-9a-fA-F]{2}){8,}\b")
 
@@ -175,6 +176,7 @@ class RunState:
     free_text: list[tuple[str, str, bool]] = field(default_factory=list)  # (compacted text, source, flagged)
     incomplete: bool = False
     injection_seen: bool = False  # some result in this run was flagged as instruction-like (6b)
+    source_levels: dict[str, str] = field(default_factory=dict)  # leak source -> its classification
     trust_signals: dict[str, int] = field(default_factory=dict)  # rule id -> trust points lost (explain.py)
 
     def _keep(self, store: dict, key, source: str) -> None:
@@ -183,7 +185,7 @@ class RunState:
         else:
             self.incomplete = True
 
-    def observe(self, call: ToolCall, output: str, sensitive: bool) -> None:
+    def observe(self, call: ToolCall, output: str, sensitive: bool, level: str = "Unclassified") -> None:
         """Remember what a read returned. Writes and error messages only echo the agent's own input."""
         if call.action != "read" or TOOL_ERROR.match(output):
             return
@@ -199,6 +201,7 @@ class RunState:
         if not sensitive:
             return
         source = f"{call.resource} (read with {call.tool})"
+        self.source_levels[source] = level
         for value in leaves(data):
             if isinstance(value, bool) or value is None:
                 continue
@@ -289,21 +292,26 @@ class RunState:
                 signals.append("the amount is not a number")
         return signals
 
-    def find_leak(self, text: str) -> str | None:
+    def find_leak(self, text: str, ignore: frozenset[str] = frozenset()) -> str | None:
         """Return the source of the first remembered value found in outgoing text, else None.
-        The text is URL-decoded, then also checked after one layer of base64/hex decoding."""
+        The text is URL-decoded, then also checked after one layer of base64/hex decoding. Values in `ignore`
+        (compacted) are not leaks, e.g. a recipient address that is itself the addressee."""
         decoded = unquote(text)
-        if source := self._match(decoded):
+        if source := self._match(decoded, ignore):
             return source
         for layer in decoded_layers(decoded):
-            if source := self._match(layer):
-                return f"{source}, hidden with base64/hex encoding"
+            if source := self._match(layer, ignore):
+                return f"{source}{ENCODED}"
         return None
 
-    def _match(self, text: str) -> str | None:
+    def leak_level(self, leak: str) -> str:
+        """Classification of the resource a leak came from; unknown sources count as Restricted."""
+        return self.source_levels.get(leak.removesuffix(ENCODED), "Restricted")
+
+    def _match(self, text: str, ignore: frozenset[str] = frozenset()) -> str | None:
         flat = compact(text)
         for value, source in self.identifiers.items():
-            if value in flat:
+            if value in flat and value not in ignore:
                 return source
         for number in numbers(text):
             if number in self.amounts:

@@ -139,8 +139,10 @@ def recipients(value: str, domain: str) -> tuple[list[str], bool]:
 def check_email(call: ToolCall, policy: dict, state: RunState) -> Decision:
     to = str(call.args.get("to", ""))
     text = " ".join(str(value) for key, value in call.args.items() if key != "to")
-    _, outside = recipients(to, policy["corporate_domain"])
-    leak = state.find_leak(text)
+    people, outside = recipients(to, policy["corporate_domain"])
+    # The recipient list is scanned too (data hidden in an address), but an address that is itself a tracked
+    # value is the addressee, not a leak.
+    leak = state.find_leak(text) or state.find_leak(to, frozenset(tracking.compact(p) for p in people))
     if outside:
         if leak:
             return Decision("BLOCK", f"MAIL-1: data from {leak} would leave the company to {to}")
@@ -221,6 +223,31 @@ def origin_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | Non
     return Decision("STEP_UP", f"ORIGIN-1: {target} appears only in free text from {source}; needs approval")
 
 
+LEVEL = {"Public": 0, "Internal": 1, "Confidential": 2, "Restricted": 3}
+
+
+def data_flow_rule(call: ToolCall, state: RunState) -> Decision | None:
+    """No write-down: data read from a more protected resource must not be written into a less protected one.
+    Same-level writes (e.g. a vendor's Confidential account used in a Confidential payment) are untouched."""
+    if call.action != "write":
+        return None
+    text = " ".join(str(value) for value in call.args.values() if isinstance(value, (str, int, float)))
+    if not (leak := state.find_leak(text)):
+        return None
+    source = LEVEL.get(state.leak_level(leak), 3)
+    destination_level = classification(call.resource)
+    destination = LEVEL.get(destination_level, 0)  # a new, unclassified resource may be readable by anyone
+    drop = source - destination
+    if drop <= 0:
+        return None
+    where = f"{call.resource} ({destination_level})"
+    if destination == 0:
+        return Decision("BLOCK", f"DATA-1: data from {leak} would be written to {where}, which may be public")
+    if drop >= 2:
+        return Decision("STEP_UP", f"DATA-2: data from {leak} would be written to the less protected {where}")
+    return Decision("MONITOR", f"DATA-3: data from {leak} written to the less protected {where}")
+
+
 def argument_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | None:
     """Hard limits that depend on the arguments, not only on which tool is being called."""
     args = call.args
@@ -285,6 +312,8 @@ def evaluate(call: ToolCall, policy: dict | None, state: RunState) -> Decision:
         decisions.append(specific)
     if origin := origin_rule(call, policy, state):
         decisions.append(origin)
+    if flow := data_flow_rule(call, state):
+        decisions.append(flow)
     # Report the most severe result; between equals, prefer the more specific reason. For a BLOCK, every rule
     # that blocked is named, so the analyst sees all the reasons, not just one.
     final = strictest(decisions[::-1])

@@ -62,7 +62,8 @@ def inspect(call: ToolCall, output: str) -> Inspection:
             flag = f"INJ-1: the tool result contains instruction-like text ({', '.join(markers)})"
             explain.note_signals(state, flag)
             flag = explain.with_remediation(Decision("MONITOR", flag)).reason
-        state.observe(call, output, policy is None or rules.is_sensitive(call.resource, policy))
+        state.observe(call, output, policy is None or rules.is_sensitive(call.resource, policy),
+                      rules.classification(call.resource))
         if call.action == "read" or call.tool == "web_fetch":
             authoritative = ((policy or {}).get("authoritative_fields") or {}).get(call.tool, [])
             state.observe_origins(call, output, authoritative, rules.holds_outside_text(call), bool(markers))

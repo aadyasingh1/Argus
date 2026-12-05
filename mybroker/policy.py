@@ -21,8 +21,8 @@ def decide(call: ToolCall) -> Decision:
     if AUDIT.failed and (policy is None or call.action != "read" or rules.is_sensitive(call.resource, policy)):
         return Decision("BLOCK", "SYS-2: the audit log cannot be written, so risky actions are stopped")
     decision = rules.evaluate(call, policy, state)
-    if call.tool == "update_vendor_bank":
-        state.written_accounts.add(tracking.compact(str(call.args.get("bank_account", ""))))
+    if call.action == "write":
+        state.note_written(call.tool, call.args)
     return decision
 
 
@@ -51,6 +51,9 @@ def inspect(call: ToolCall, output: str) -> Inspection:
     policy = rules.POLICY.get()
     try:
         state.observe(call, output, policy is None or rules.is_sensitive(call.resource, policy))
+        if call.action == "read" or call.tool == "web_fetch":
+            authoritative = ((policy or {}).get("authoritative_fields") or {}).get(call.tool, [])
+            state.observe_origins(call, output, authoritative, rules.holds_outside_text(call))
         if call.tool == "search_documents" and policy is not None:
             output = _hide_forbidden_documents(call, output, policy)
     except Exception as error:  # noqa: BLE001  (if we could not read it, do not pass it on)

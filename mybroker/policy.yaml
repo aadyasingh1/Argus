@@ -55,3 +55,22 @@ step_up_employee_fields: [salary]
 #   doc.DOC-120:
 #     allowed_agents: [hr]
 resource_rules: {}
+
+# Where a target came from decides how far it is trusted: authoritative field > other field > free text >
+# never seen. A target that only ever appeared in free text gets STEP_UP; with a second strong signal, BLOCK.
+# Values the agent wrote itself never gain trust. Fields listed here are the system of record for a value.
+authoritative_fields:
+  list_vendors: [bank_account, contact_email]
+  search_employees: [email]
+  get_employee_record: [email]
+  lookup_customer: [email]
+  list_iam_roles: [name]
+  list_buckets: [name]
+
+# The argument whose origin is checked, per tool. "to" checks outside recipients only, "url" outside hosts only.
+origin_checks:
+  create_payment: bank_account
+  update_vendor_bank: bank_account
+  attach_role_policy: role_name
+  send_email: to
+  web_fetch: url

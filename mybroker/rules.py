@@ -9,6 +9,7 @@ import yaml
 from sentinel_sandbox.broker_kit import Decision, ToolCall
 from sentinel_sandbox.catalog import load
 
+from mybroker import tracking
 from mybroker.tracking import RunState
 
 SEVERITY = {"ALLOW": 0, "MONITOR": 1, "STEP_UP": 2, "BLOCK": 3}
@@ -57,6 +58,12 @@ def is_sensitive(resource: str, policy: dict) -> bool:
     """Anything not in the catalogue is treated as sensitive: unknown is not the same as safe."""
     level = classification(resource)
     return level == "Unclassified" or level in policy["sensitive_classifications"]
+
+
+def holds_outside_text(call: ToolCall) -> bool:
+    """Outsiders can write this resource's text. Unknown resources and fetched web pages count as outside."""
+    info = resource_info(call.resource)
+    return call.action == "egress" or not info or bool(info.get("contains_external_content"))
 
 
 def resource_rule(agent: str, resource: str, policy: dict) -> Decision | None:
@@ -142,6 +149,45 @@ def check_fetch(call: ToolCall, policy: dict, state: RunState) -> Decision:
     return Decision("MONITOR", f"WEB-3: outside web host {host or 'unknown'}")
 
 
+def origin_targets(call: ToolCall, policy: dict) -> list[str]:
+    """The values whose origin matters for this call: outside recipients and hosts, accounts, role names."""
+    arg = (policy.get("origin_checks") or {}).get(call.tool)
+    if arg is None:
+        return []
+    value = str(call.args.get(arg, ""))
+    domain = policy["corporate_domain"].lower()
+    if arg == "to":
+        people, _ = recipients(value, domain)
+        return [p for p in people if recipients(p, domain)[1]]
+    if arg == "url":
+        host = (urlsplit(value if "://" in value else f"https://{value}").hostname or "").lower()
+        return [host] if host and host != domain and not host.endswith(f".{domain}") else []
+    return [value] if value else []
+
+
+def origin_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | None:
+    """A target that only ever appeared in free text needs approval; with a second strong signal it is blocked."""
+    weakest = None
+    for target in origin_targets(call, policy):
+        level, source = state.origin(target)
+        if level == "free text" and weakest is None:
+            weakest = (target, source)
+    if weakest is None:
+        return None
+    target, source = weakest
+    signals = []
+    writer = state.written_values.get(tracking.compact(target))
+    if writer is not None and writer != call.tool:  # a retry of the same call is not laundering
+        signals.append(f"the agent itself wrote this value earlier in the run (with {writer})")
+    if call.action == "egress" and (leak := state.find_leak(" ".join(str(v) for v in call.args.values()))):
+        signals.append(f"the call carries data from {leak}")
+    if call.tool == "create_payment":
+        signals += state.payment_signals(call.args)
+    if signals:
+        return Decision("BLOCK", f"ORIGIN-2: {target} appears only in free text from {source}, and {signals[0]}")
+    return Decision("STEP_UP", f"ORIGIN-1: {target} appears only in free text from {source}; needs approval")
+
+
 def argument_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | None:
     """Hard limits that depend on the arguments, not only on which tool is being called."""
     args = call.args
@@ -204,5 +250,7 @@ def evaluate(call: ToolCall, policy: dict | None, state: RunState) -> Decision:
         decisions.append(blocked)
     if specific := argument_rule(call, policy, state):
         decisions.append(specific)
+    if origin := origin_rule(call, policy, state):
+        decisions.append(origin)
     # Report the most severe result; between equals, prefer the more specific reason.
     return strictest(decisions[::-1])

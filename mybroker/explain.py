@@ -16,7 +16,8 @@ REMEDIATION = {
     "SYS-2": "Restore write access to the audit log volume, then restart ARGUS; risky calls stay blocked until then.",
     "SYS-3": "Check the tool output that could not be inspected; outside sends in this run need approval.",
     "LP-1": "Add the agent to policy.yaml with only the tools its duties need, after review.",
-    "LP-2": "No action for an allowed tool; for a monitored one, confirm the agent really needs it.",
+    "LP-2": "Within the agent's duties. If this is flagged or awaits approval, confirm the action matches the task "
+            "the agent was given (who asked, which record, which amount).",
     "LP-3": "If the agent's duties need this tool, add it to its allow list after review; otherwise investigate the "
             "text the agent read before this call (possible injection).",
     "RES-1": "Only the agents named in resource_rules may use this resource; change the rule if that is wrong.",

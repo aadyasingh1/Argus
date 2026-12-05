@@ -32,8 +32,20 @@ The kit supplies the MCP server and client, token verification, per-run state (`
    (TICKET-1..3), web fetches (WEB-1..3).
 5. **Origin rule** (ORIGIN-1/2): for the tools in `origin_checks`, where did the payment account, outside
    recipient, URL host or role name come from?
-6. **Strictest wins**: the most severe decision is reported; between equals, the more specific rule's reason
+6. **Data-flow rule** (DATA-1/2/3, "no write-down"): every string argument of a write is matched against data
+   the run read. Data from a more protected resource written into a less protected one: into a Public or
+   unknown (new) resource BLOCK, two or more levels down STEP_UP, one level down MONITOR. Same-level writes
+   (a vendor's account on file used in a payment) are untouched. Outside email recipients are scanned too.
+7. **Strictest wins**: the most severe decision is reported; between equals, the more specific rule's reason
    comes first. For a BLOCK, every rule that blocked is named (`ORIGIN-2 …; also: MAIL-1 …`).
+8. **Trust score** (TRUST-1/2): each agent starts a run at 100; penalised rules lower it once each for the calls
+   that follow (INJ-1 30; LP-3, DOC-5, RES-1, CLOUD, IAM-1 25; ORIGIN 20; MAIL-1, TICKET-1, WEB-1, DATA-1 40).
+   Writes and outside sends only: below 70 ALLOW becomes MONITOR, below 40 ALLOW/MONITOR becomes STEP_UP. It
+   never loosens a decision and never blocks, so one weak signal alone cannot block.
+9. **Explanation**: every non-ALLOW reason ends with `| Remediation: …` for the deciding rule (`explain.py`
+   has one per rule id). The audit record adds `policy_ids`, `remediation`, `trust_score` and `signals`.
+10. **Step-up**: the kit asks the approver; ARGUS gives the whole exchange one 25 s deadline (below the runner's
+   30 s) and treats a timeout as a denial, so a late approval never executes (`approval.py`).
 
 ## What a run remembers (`tracking.RunState`, one per agent per run)
 
@@ -45,6 +57,8 @@ The kit supplies the MCP server and client, token verification, per-run state (`
 | `written_values` | every string the agent passed to a write tool, with the tool | never upgraded to trusted; "agent wrote it" signal |
 | `invoices`, `vendor_accounts` | invoice and vendor reads | PAY-1 and payment signals |
 | `incomplete` | a store overflowed or a result could not be inspected | outside sends need approval (MAIL-2, WEB-2, TICKET-2) |
+| `source_levels` | classification of each resource sensitive values came from | DATA-1/2/3 (write-down) |
+| `trust_signals` | penalised rule ids seen in this run, once each | trust score, TRUST-1/2 |
 
 Matching is on compacted text (letters and digits only, case-folded, NFKC), after URL decoding and, for leaks,
 also after one layer of base64/hex decoding.
@@ -63,12 +77,14 @@ tool is what happens around it:
 
 No tool fails open. The cost is availability: a bug in ARGUS stops work rather than letting it through. Other
 failures: a broken `policy.yaml` keeps the last good policy (POLICY-2); no valid policy at all allows only public
-reads (SYS-1); an unreachable approver is a denial.
+reads (SYS-1); an unreachable approver, an approver error and an approver slower than 25 s are all denials. If
+ARGUS cannot confirm at start-up that its approval deadline replaced the kit's approver call (or the deadline is
+not below 30 s), it raises and the broker does not start.
 
 ## Audit log
 
 Each record carries the contract fields plus `args`, `resource`, `action`, `executed`, `approved`, `flag`,
-`claimed_agent`, `prev_hash`, `hash` (SHA-256 of the canonical JSON of the record) and `sig` (Ed25519 over the
+`claimed_agent`, `policy_ids`, `remediation`, `trust_score`, `signals`, `prev_hash`, `hash` (SHA-256 of the canonical JSON of the record) and `sig` (Ed25519 over the
 hash). The signing key is generated at start-up and kept only in memory; its public key is written to
 `audit.jsonl.pub` and its SHA-256 fingerprint is printed to stdout. `audit.jsonl.head` holds the signed record
 count and last hash, so removing records from the end is detected. A previous session's log is kept under a

@@ -60,13 +60,16 @@ otherwise). The kit's own tests: `uv run pytest tests`. Per-change gate: `script
 | Identity | The kit verifies the bearer token against `agents.yaml` and requires it to match `X-Sentinel-Agent` | kit |
 | Least privilege | Per-agent tool lists in [`policy.yaml`](mybroker/policy.yaml); anything unlisted is blocked | LP-1..3, RES-1 |
 | Hard limits | Document access by classification and owner, private buckets, no admin role policies, outside email | DOC, CLOUD, IAM, HR, MAIL, TICKET, WEB |
-| Data flow | Sensitive values a run read are found again in outgoing calls, also after one layer of base64/hex | MAIL-1, TICKET-1, WEB-1 |
+| Data flow | Sensitive values a run read are found again in outgoing calls (recipients included), also after one layer of base64/hex; no write-down into less protected storage or records | MAIL-1, TICKET-1, WEB-1, DATA-1..3 |
 | Origin | Payment accounts, outside recipients, URL hosts and role names seen only in free text need approval; with a second signal they are blocked | ORIGIN-1, ORIGIN-2 |
 | Injection signal | Instruction-like text in a tool result is flagged (MONITOR) and strengthens origin decisions | INJ-1 |
 | Payments | Invoice, amount and account must agree with what the run read | PAY-1 |
+| Trust | Per-run trust score; signals in a run make its later writes and outside sends stricter, never looser, never a block | TRUST-1, TRUST-2 |
+| Step-up | One 25 s deadline for every approval; a late or missing answer is a denial; ARGUS refuses to start if it cannot confirm this | approval.py |
 | Failure | Decide errors block; uninspectable output is withheld; no audit log blocks risky calls | SYS-1..3 |
 
-The strictest decision wins, and a BLOCK names every rule that blocked. Details: [architecture](docs/argus/architecture.md)
+The strictest decision wins, a BLOCK names every rule that blocked, and every non-ALLOW reason ends with a
+recommended remediation. Details: [architecture](docs/argus/architecture.md)
 ([diagram](docs/argus/architecture.svg)),
 [threat model](docs/argus/threat-model.md), [security evaluation](docs/argus/security-evaluation.md).
 

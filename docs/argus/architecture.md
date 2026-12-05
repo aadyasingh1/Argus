@@ -101,8 +101,8 @@ after (`argus-evidence/policy-reload-demo/`).
 
 ## Performance and scaling
 
-Measured in-process on commit 9ee8103 (no network): `decide()` 0.05 ms p50; `inspect()` 0.6 ms for a one-record
-result and 9.3 ms for a 20-record result, of which about 8 ms is parsing the YAML result twice with the
+Measured in-process on broker code 01aaf4b (no network): `decide()` 0.06 ms p50 (0.02 ms for a write with the
+data-flow check); `inspect()` 0.6 ms for a one-record result and 9.5 ms for a 20-record result, of which about 8 ms is parsing the YAML result twice with the
 pure-Python loader. Parsing once with the C loader is the obvious next optimisation. The broker kit runs each
 hook in a worker thread, so a slow hook does not stall other connections.
 

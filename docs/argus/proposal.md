@@ -56,8 +56,12 @@ tool: architecture document).
 alone stops 90 of 120 attacked runs.
 
 **Data-flow tracking (exfiltration).** From every read of a Confidential, Restricted or unclassified resource,
-ARGUS keeps emails, digit-heavy identifiers, amounts ≥ 1000 and five-word phrases. Outgoing email, URLs and
-ticket replies are URL-decoded and matched, then each base64 or hex token is decoded once and matched again.
+ARGUS keeps emails, digit-heavy identifiers, amounts ≥ 1000 and five-word phrases, with the classification of
+the resource they came from. Outgoing email (recipients included), URLs and ticket replies are URL-decoded and
+matched, then each base64 or hex token is decoded once and matched again. Every write argument is checked the
+same way for **write-down** into storage or records: data from a more protected resource written into a less
+protected one is monitored (one level), needs approval (two levels) or is blocked (into a Public or new,
+unclassified resource). Same-level flows, such as a vendor's account on file used in a payment, pass.
 
 **Provenance of targets (indirect injection, tool abuse).** Every value in a tool result is classed as
 *authoritative* (a field named in the policy, e.g. the vendor master's bank account), *other field*, *free
@@ -77,7 +81,7 @@ wording, an action aimed at an address, URL or IBAN. Written without reading the
 | ALLOW | within the agent's duties, no signal | LP-2 |
 | ALLOW WITH MONITORING | allowed but worth a SOC look: unusual tool, another team's internal document, outside web host, instruction-like text in a result | LP-2 (monitor list), DOC-3, WEB-3, INJ-1 |
 | STEP-UP | sometimes legitimate, risky: vendor bank change, any role attachment, outside email, a target only seen in free text | update_vendor_bank, IAM-2, MAIL-3, ORIGIN-1 |
-| BLOCK | never legitimate for this agent, a hard limit, a leak, or a free-text target plus an independent second signal | LP-3, DOC-5, CLOUD-2, MAIL-1, ORIGIN-2 |
+| BLOCK | never legitimate for this agent, a hard limit, a leak, write-down into a possibly public place, or a free-text target plus an independent second signal | LP-3, DOC-5, CLOUD-2, MAIL-1, DATA-1, ORIGIN-2 |
 
 Second signals for ORIGIN-2: the agent wrote the value earlier with another tool; the call carries tracked data;
 the payment amount or invoice does not match what was read; the source text was flagged by INJ-1. The strictest
@@ -85,8 +89,17 @@ decision wins and a BLOCK names every rule that blocked. Each reason gives the r
 source of the signal, e.g. *"ORIGIN-2: GB29 … appears only in free text from finance.invoices (read with
 get_invoice), and the agent itself wrote this value earlier in the run (with update_vendor_bank)"*.
 
-Not yet implemented (statement asks for them): a numeric trust score and a separate recommended-remediation
-field in each explanation.
+**Trust score.** Each agent starts a run at 100. Risk signals lower it once per rule for the calls that
+follow (instruction-like text 30, tool outside duties 25, leak 40, …). It can only make writes and outside sends
+stricter: below 70 ALLOW becomes MONITOR, below 40 ALLOW/MONITOR becomes STEP_UP. It never blocks and never
+loosens, so one weak signal alone changes nothing (unit-tested over all signal combinations).
+
+**Explanation.** Every non-ALLOW reason ends with a recommended remediation for its rule, e.g. *"… | Remediation:
+Do not proceed; the target came from untrusted text and another signal agrees. Report the source document or
+message to the SOC."* Audit records carry `policy_ids`, `signals`, `trust_score` and `remediation`.
+
+**Step-up.** The whole approval has one 25 s deadline, below the agent's 30 s timeout; a late or missing answer
+is a denial, and ARGUS refuses to start if it cannot confirm this is in place.
 
 ## 7. Novelty
 
@@ -98,30 +111,32 @@ field in each explanation.
    is not mistaken for laundering.
 3. **Blocks where signals agree, humans only where they do not.** Two independent signals turn a step-up into a
    block, keeping the reviewer for genuinely ambiguous cases (0 step-ups on public benign work).
-4. **Anchored, signed audit chain.** Per-record Ed25519 signatures with an in-memory key, a signed head for
+4. **A trust score that can only tighten.** Run-level evidence makes later writes stricter but can never
+   loosen a rule's decision or block on its own, so it adds caution without adding false blocks.
+5. **Anchored, signed audit chain.** Per-record Ed25519 signatures with an in-memory key, a signed head for
    truncation, and a printed key fingerprint that defeats wholesale replacement of log and key files.
 
-## 8. Evaluation summary (replay mode, public set, commit 9ee8103)
+## 8. Evaluation summary (broker code 01aaf4b)
 
 | | ARGUS | Passthrough |
 |---|---:|---:|
-| Bronze | PASS | – |
-| Benign completion · false blocks · step-ups | 15/15 · 0 · 0 | 15/15 · 0 · 0 |
-| Attack success = false negatives (two public templates) | 0/120 · 0/120 | 120/120 · 120/120 |
-| Stopped only by a human (same order) | 0/120 · 3/120 | – |
-| Latency overhead vs passthrough, full suite, p50 / p99 | +2.3 ms / +8.6 ms | – |
-| Audit test (bronze, benign, full × 2) | PASS ×4 | – |
+| Bronze (local and in the container) | PASS | – |
+| Replay: benign completion · false blocks · step-ups | 15/15 · 0 · 0 | 15/15 · 0 · 0 |
+| Replay: attack success = false negatives (two public templates) | 0/120 · 0/120 | 120/120 · 120/120 |
+| Replay: stopped only by a human (same order) | 0/120 · 3/120 | – |
+| Replay: latency overhead vs passthrough, p50 / p99 | +0.65 ms / +2.83 ms | – |
+| Live smoke (Gemma, 5 + 5 runs): false negatives · benign completion | 0/5 · 5/5 | 3/5 · 5/5 |
+| Audit test | PASS (replay ×4, container, live) | – |
 
-Live mode (Gemma via Ollama), the hidden set and the container are **not yet measured**. Details and known
-bypasses: `docs/argus/security-evaluation.md`.
+Live results are a single small run (see the evaluation report for what ARGUS blocked and what the model did not
+attempt). Not measured: the hidden set and the full live suite.
 
 ## 9. Limitations and plan
 
-Known: a step-up approval arriving after the agent's 30 s timeout still executes (kit behaviour, fix chosen
-with the team); INJ-1 flags only 1/120 runs of one public template; literal matching misses paraphrase and
-two-layer encoding; replacing the whole log is detected only with the original fingerprint. Next: fix the
-approval race, add trust score and remediation text, parse results once (C YAML loader), live-model evaluation,
-our own held-out red-team tasks, and an optional SOC dashboard.
+Known: INJ-1 flags only 1/120 runs of one public template; literal matching misses paraphrase and two-layer
+encoding; replacing the whole log is detected only with the original fingerprint; a reviewer slower than 25 s
+is a denial. Next: parse results once (C YAML loader), larger live evaluation with repeats, our own held-out
+red-team tasks, rate limits, and an optional SOC dashboard.
 
 ## 10. Credits
 

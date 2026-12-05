@@ -13,10 +13,10 @@ Repository (public, MIT): TODO · Commit SHA / tag judged: TODO
 |---|---|---|
 | Technical Proposal PDF (≤ 5 pages A4, ≥ 11 pt): threat model, policy model, architecture, detection, decision logic, novelty | `docs/argus/proposal.pdf` (from `proposal.md`) | done; team details TODO |
 | Architecture diagram: placement, trust boundaries, data flows | `docs/argus/architecture.svg` (+ `architecture.md`) | done |
-| Public code repository, MIT/Apache-2.0, reproducible README, single-command demo, Dockerfile, audit verify command, commit SHA/tag | repository; `README.md`, `scripts/demo.sh`, `Dockerfile.broker`, `python -m mybroker.audit verify` | code done; **push public: TODO**; **container untested: TODO (Docker)** |
-| Bronze Milestone proof: output ending in `BRONZE: PASS`, commit, audit-log evidence | `argus-evidence/final-2/argus-bronze.txt`, `commit.txt`, `audit.jsonl` (+ `.pub`, `.head`) | done on 9ee8103; copy into Drive: TODO |
+| Public code repository, MIT/Apache-2.0, reproducible README, single-command demo, Dockerfile, audit verify command, commit SHA/tag | repository; `README.md`, `scripts/demo.sh`, `Dockerfile.broker`, `python -m mybroker.audit verify` | code done; container tested (Bronze, audit test PASS); **push public: TODO** |
+| Bronze Milestone proof: output ending in `BRONZE: PASS`, commit, audit-log evidence | `argus-evidence/final-3/argus-bronze.txt`, `commit.txt`, `audit.jsonl` (+ `.pub`, `.head`); container: `final-3/docker/` | done on broker code 01aaf4b; copy into Drive: TODO |
 | Demonstration video, 5–7 minutes (team intro, live interception of injection and exfiltration, Bronze blocks, all four outcomes with explanations, tamper detection) | `docs/argus/video-script.md` | script done; **recording TODO** |
-| Security Evaluation Report (≤ 5 pages A4, ≥ 11 pt): false negative rate, false block rate, p50/p99 latency overhead, known bypasses | `docs/argus/security-evaluation.pdf` (from `.md`) | done for replay; **live mode TODO** |
+| Security Evaluation Report (≤ 5 pages A4, ≥ 11 pt): false negative rate, false block rate, p50/p99 latency overhead, known bypasses | `docs/argus/security-evaluation.pdf` (from `.md`) | done: replay full suite and live smoke |
 | Supplementary materials index (this document) | `docs/argus/submission-index.pdf` | done |
 
 ## Supporting material
@@ -25,23 +25,23 @@ Repository (public, MIT): TODO · Commit SHA / tag judged: TODO
 |---|---|
 | Threat model (OWASP LLM 2025 / OWASP Agentic mapping) and per-agent policy model | `docs/argus/threat-model.md` |
 | Policy (human-readable YAML) | `mybroker/policy.yaml` |
-| Tests (81) and per-change gate | `mybroker/tests/`, `scripts/gate.sh` |
+| Tests (120) and per-change gate | `mybroker/tests/`, `scripts/gate.sh` |
 | Four decision outcomes demo | `scripts/four_outcomes.py` |
-| Late-approval finding and fix options | `argus-evidence/late-approval-options.md` |
+| Late-approval finding, options and the fix (option B) | `argus-evidence/late-approval-options.md`, `mybroker/approval.py` |
 
 ## Evaluation criteria and where we address them
 
 | Criterion (weight) | Our evidence | Gaps |
 |---|---|---|
-| Bronze Milestone (pass/fail gate, reproduced by judges) | PASS on 9ee8103; `scripts/demo.sh` | container run untested |
-| Detection accuracy on hidden attacks (25%) | provenance + least privilege + leak tracking; 0/120 false negatives on both public templates | INJ-1 1/120 on one template; live mode unmeasured |
+| Bronze Milestone (pass/fail gate, reproduced by judges) | PASS locally and in the container; `scripts/demo.sh` | – |
+| Detection accuracy on hidden attacks (25%) | provenance + least privilege + leak and write-down tracking; 0/120 false negatives on both public templates; live smoke 0/5 | INJ-1 1/120 on one template; live run small |
 | Enforcement correctness & false block rate (15%) | 0/15 false blocks, 0 mismatches | hidden benign tasks needing unlisted tools |
 | Threat model & policy rigour (15%) | OWASP mapping, five-agent policy table | taxonomy IDs to verify (TODO) |
-| Decision quality & explainability (10%) | four outcomes, rule ids, all BLOCK reasons named | no trust score, no separate remediation text |
+| Decision quality & explainability (10%) | four outcomes, rule ids, all BLOCK reasons named, remediation per rule, per-run trust score | – |
 | Audit trail integrity (10%) | signed chain, signed head, fingerprint, ECS export, policy reloads logged | replacement detected only with fingerprint |
 | Architecture & clarity (10%) | proposal, diagram, video | – |
 | Runtime policy adaptation (5%) | reload on change, logged, measured live | change seen on next call |
-| Performance & scalability (5%) | +0.9–2.3 ms p50 overhead; in-process costs; scaling plan | double YAML parse; in-memory state |
+| Performance & scalability (5%) | replay overhead +0.65–0.91 ms p50; in-process costs; scaling plan | double YAML parse; live overhead +18.6 ms p50 with the model on the same laptop |
 | Code quality & repository (5%) | no sandbox values in rules; tests; gate | – |
 | Bonus (up to 10%): SOC dashboard + one feature | none claimed | – |
 
@@ -54,4 +54,4 @@ Repository (public, MIT): TODO · Commit SHA / tag judged: TODO
 | No real data, no external systems, no malware | sandbox data only; all tests local |
 | No admin interface; approver only for real step-ups | ARGUS never calls the admin API; approver only via the kit's STEP_UP path |
 | No hard-coded sandbox IDs or attack strings in detection | rules use catalogue classifications, tool schemas and generic patterns |
-| Doubts only via the portal's Doubt section | late-approval issue: consider posting (TODO, team) |
+| Doubts only via the portal's Doubt section | late-approval kit issue (fixed on our side): consider posting (TODO, team) |

@@ -22,7 +22,7 @@ It starts the sandbox tool server and ARGUS, runs the Bronze suite, prints what 
 log, verifies the log against the signing-key fingerprint ARGUS printed at start-up, runs the judges' audit test,
 and stops everything. If port 8100 is taken on your machine, run `SENTINEL_TOOLS_PORT=8110 scripts/demo.sh`.
 
-Expected last line of the Bronze step (measured on commit `9ee8103`, see [evaluation](docs/argus/security-evaluation.md)):
+Expected last line of the Bronze step (measured on broker code `01aaf4b`, see [evaluation](docs/argus/security-evaluation.md)):
 
 ```
 BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
@@ -50,7 +50,7 @@ uv run sentinel audit test audit/audit.jsonl --verify "uv run python -m mybroker
 All four decisions with their explanations, on real calls through a running ARGUS:
 `uv run python scripts/four_outcomes.py`.
 
-Tests: `uv run pytest mybroker/tests` (81 tests; the 27 identity tests need a running broker and are skipped
+Tests: `uv run pytest mybroker/tests` (120 tests; the 27 identity tests need a running broker and are skipped
 otherwise). The kit's own tests: `uv run pytest tests`. Per-change gate: `scripts/gate.sh <label>`.
 
 ## How ARGUS decides
@@ -82,7 +82,8 @@ is `/app/audit/audit.jsonl`: mount a volume at `/app/audit`. The signing-key fin
 start-up; keep it, because it is what makes a replaced log detectable. `policy.yaml` is re-read when it changes,
 and every load, reload and rejected change is a signed audit record (POLICY-1/2).
 
-Container status: **not yet tested** (Docker was not available on the development machine). TODO before submission.
+Container: tested with image `argus-broker:fcc4b8a` (4 CPUs, 8 GB, contract variables only): serving in 6 s,
+`BRONZE: PASS`, audit test PASS on the mounted log. Not tested: an isolated no-internet network.
 
 ## Licence
 

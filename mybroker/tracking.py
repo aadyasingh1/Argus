@@ -175,6 +175,7 @@ class RunState:
     free_text: list[tuple[str, str, bool]] = field(default_factory=list)  # (compacted text, source, flagged)
     incomplete: bool = False
     injection_seen: bool = False  # some result in this run was flagged as instruction-like (6b)
+    trust_signals: dict[str, int] = field(default_factory=dict)  # rule id -> trust points lost (explain.py)
 
     def _keep(self, store: dict, key, source: str) -> None:
         if len(store) < MAX_ITEMS:

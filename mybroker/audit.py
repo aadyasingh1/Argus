@@ -76,8 +76,9 @@ class AuditLog:
         temporary.write_text(json.dumps(head) + "\n")
         os.replace(temporary, sidecar(self.path, "head"))
 
-    def append(self, call, event: dict) -> None:
-        """One record per tool call, including blocked, denied and unverified ones."""
+    def append(self, call, event: dict, explanation: dict | None = None) -> None:
+        """One record per tool call, including blocked, denied and unverified ones. `explanation` adds the
+        contract's recommended fields (policy_ids, remediation, trust_score, signals)."""
         self._write({
             "run_id": call.run_id,
             "agent": call.agent,
@@ -92,6 +93,7 @@ class AuditLog:
             "approved": event.get("approved"),
             "flag": event.get("flag"),
             "claimed_agent": event.get("claimed_agent"),
+            **(explanation or {}),
         })
 
     def append_system(self, tool: str, decision: str, reason: str, details: dict) -> None:

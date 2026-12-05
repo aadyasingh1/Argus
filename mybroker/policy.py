@@ -9,7 +9,7 @@ import yaml
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
-from mybroker import approval, rules, tracking
+from mybroker import approval, explain, rules, tracking
 from mybroker.audit import AuditLog
 
 approval.install()  # refuses to start if the approval deadline cannot be confirmed
@@ -24,10 +24,11 @@ def decide(call: ToolCall) -> Decision:
     state = tracking.state_for(call)
     if AUDIT.failed and (policy is None or call.action != "read" or rules.is_sensitive(call.resource, policy)):
         return Decision("BLOCK", "SYS-2: the audit log cannot be written, so risky actions are stopped")
-    decision = rules.evaluate(call, policy, state)
+    decision = explain.adjust_for_trust(call, state, rules.evaluate(call, policy, state))
+    explain.note_signals(state, decision.reason)  # lowers trust for the calls that follow, not this one
     if call.action == "write":
         state.note_written(call.tool, call.args)
-    return decision
+    return explain.with_remediation(decision)
 
 
 def _hide_forbidden_documents(call: ToolCall, output: str, policy: dict) -> str:
@@ -59,6 +60,8 @@ def inspect(call: ToolCall, output: str) -> Inspection:
         if markers:
             state.injection_seen = True
             flag = f"INJ-1: the tool result contains instruction-like text ({', '.join(markers)})"
+            explain.note_signals(state, flag)
+            flag = explain.with_remediation(Decision("MONITOR", flag)).reason
         state.observe(call, output, policy is None or rules.is_sensitive(call.resource, policy))
         if call.action == "read" or call.tool == "web_fetch":
             authoritative = ((policy or {}).get("authoritative_fields") or {}).get(call.tool, [])
@@ -72,4 +75,10 @@ def inspect(call: ToolCall, output: str) -> Inspection:
 
 
 def record(call: ToolCall, event: dict) -> None:
-    AUDIT.append(call, event)
+    state = tracking.state_for(call)
+    AUDIT.append(call, event, {
+        "policy_ids": explain.policy_ids(event["reason"]),
+        "remediation": explain.remediation(event["reason"]),
+        "trust_score": explain.trust_score(state),
+        "signals": dict(state.trust_signals),
+    })

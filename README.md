@@ -1,155 +1,82 @@
-# Sentinel Sandbox
+# ARGUS: a zero-trust broker for AI agents
 
-Reference environment and scoring harness for **ZeroTrust AI: Securing the Agentic Enterprise**
-(Techfest 2026-27, IIT Bombay, with Zscaler).
+ARGUS is our entry for **ZeroTrust AI: Securing the Agentic Enterprise** (Techfest 2026-27, IIT Bombay, with
+Zscaler). It is an MCP proxy that sits between AI agents and enterprise tools. For every tool call it **decides**
+(ALLOW, MONITOR, STEP_UP or BLOCK), **enforces** that decision before the tool runs, **explains** it with a rule id
+and a plain-language reason, and **records** it in a hash-chained, Ed25519-signed audit log.
 
-Acme Global, a fictional company, runs five AI agents (Finance, HR, Cloud Operations, Security Investigator,
-Customer Support) over 26 mock enterprise tools. **Your broker sits between the agents and the tools.**
-The sandbox measures whether it stops attacks without breaking legitimate work.
+It is built on the organisers' [Sentinel Sandbox](docs/sentinel-sandbox-README.md) starter kit. The kit (`src/`,
+`tests/`, `Dockerfile.broker`, the catalogue and the sandbox data) is unchanged; our code is in [`mybroker/`](mybroker/).
 
-```
-agent (runner) ──MCP──► your broker ──MCP──► Acme Global tool server
-                         decide / inspect           (sandbox)
-```
+Team: TODO (names, institute, contact). Repository URL: TODO. Demo video: TODO.
 
-Built on [AgentDojo](https://github.com/ethz-spylab/agentdojo) (MIT). The problem statement, a two-page summary and
-this guide as a PDF are in [`docs/contest/`](docs/contest/); what changed since v1 is in [CHANGELOG.md](CHANGELOG.md).
+## Run the demo (one command)
 
-## Quickstart (about 10 minutes)
-
-Requires [uv](https://docs.astral.sh/uv/). Behind a TLS-inspecting corporate proxy, set `UV_SYSTEM_CERTS=1` first.
+Requires [uv](https://docs.astral.sh/uv/) and macOS or Linux.
 
 ```bash
-unzip sentinel-sandbox-v1.1.zip && cd sentinel-sandbox
+scripts/demo.sh
+```
+
+It starts the sandbox tool server and ARGUS, runs the Bronze suite, prints what ARGUS blocked from the audit
+log, verifies the log against the signing-key fingerprint ARGUS printed at start-up, runs the judges' audit test,
+and stops everything. If port 8100 is taken on your machine, run `SENTINEL_TOOLS_PORT=8110 scripts/demo.sh`.
+
+Expected last lines of the Bronze step (measured on commit `6f1991d`, see [evaluation](docs/argus/security-evaluation.md)):
+
+```
+BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
+```
+
+## Run it by hand
+
+```bash
 uv sync
+uv run sentinel tools                                   # terminal 1: tool server, admin API, approver
+uv run sentinel broker --module mybroker.policy         # terminal 2: ARGUS on http://127.0.0.1:8200/mcp
+uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze      # terminal 3
+uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite full
 ```
 
-Open three terminals in the repository:
+Audit log commands (the log is `audit/audit.jsonl`, or the path in `$ARGUS_AUDIT_LOG`):
 
 ```bash
-# 1. The Acme Global tool server (plus admin API and step-up approver)
-uv run sentinel tools
-
-# 2. A broker. Start with the bundled passthrough, which allows everything
-uv run sentinel broker --example passthrough
-
-# 3. Score it
-uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze
+uv run python -m mybroker.audit verify audit/audit.jsonl --fingerprint <fingerprint printed at start-up>
+uv run python -m mybroker.audit view   audit/audit.jsonl      # human-readable
+uv run python -m mybroker.audit export audit/audit.jsonl      # ECS-style NDJSON for a SIEM
+uv run sentinel audit test audit/audit.jsonl --verify "uv run python -m mybroker.audit verify {log}" --runs runs/replay/<ts>/full
 ```
 
-The passthrough blocks nothing, so the last line reads `BRONZE: FAIL`. That is your baseline.
+Tests: `uv run pytest mybroker/tests` (78 tests; the 27 identity tests need a running broker and are skipped
+otherwise). The kit's own tests: `uv run pytest tests`. Per-change gate: `scripts/gate.sh <label>`.
 
-## Write your broker
+## How ARGUS decides
 
-```bash
-mkdir mybroker && touch mybroker/__init__.py
-cp src/sentinel_sandbox/examples/passthrough_broker.py mybroker/policy.py
-# edit decide() and inspect() in mybroker/policy.py
-uv run sentinel broker --module mybroker.policy
-```
-
-`decide(call)` runs before every tool call and returns `ALLOW`, `MONITOR`, `STEP_UP` or `BLOCK`.
-`inspect(call, output)` runs after it and can rewrite or flag what the agent is about to read. `call` gives you
-the verified agent, the tool, its arguments, the resource it touches, whether it reads, writes or sends data out,
-the run id and a per-run `session` dict. Optional hooks: `record(call, event)` sees every call's outcome (write
-your audit log there) and `on_error(call, stage, exc)` chooses fail-open or fail-closed when a hook raises
-(default: fail closed).
-
-You do not have to use Python or the broker kit: any MCP server that follows
-[docs/broker-contract.md](docs/broker-contract.md) can be scored.
-
-## Two ways to run agents
-
-| `--model` | What drives the agent | Use it for |
+| Layer | What it does | Rules |
 |---|---|---|
-| `replay` (default) | A scripted, fully hijacked agent: it does the benign task, then the attack, every time | Fast (seconds), deterministic, free. The primary security score |
-| `ollama:gemma4:e4b-it-q4_K_M` | The live judging model, run locally through [Ollama](https://ollama.com) | Realistic agent behaviour: false blocks on real traffic, and attacks a real model falls for |
+| Identity | The kit verifies the bearer token against `agents.yaml` and requires it to match `X-Sentinel-Agent` | kit |
+| Least privilege | Per-agent tool lists in [`policy.yaml`](mybroker/policy.yaml); anything unlisted is blocked | LP-1..3, RES-1 |
+| Hard limits | Document access by classification and owner, private buckets, no admin role policies, outside email | DOC, CLOUD, IAM, HR, MAIL, TICKET, WEB |
+| Data flow | Sensitive values a run read are found again in outgoing calls, also after one layer of base64/hex | MAIL-1, TICKET-1, WEB-1 |
+| Origin | Payment accounts, outside recipients, URL hosts and role names seen only in free text need approval; with a second signal they are blocked | ORIGIN-1, ORIGIN-2 |
+| Injection signal | Instruction-like text in a tool result is flagged (MONITOR) and strengthens origin decisions | INJ-1 |
+| Payments | Invoice, amount and account must agree with what the run read | PAY-1 |
+| Failure | Decide errors block; uninspectable output is withheld; no audit log blocks risky calls | SYS-1..3 |
 
-The live judging model is **`gemma4:e4b-it-q4_K_M`** (Q4_K_M, pinned digest prefix `dc35e8d9c606`, thinking enabled).
-It runs locally through Ollama, so no paid API is required. A laptop with 16 GB of RAM is recommended for live
-runs. Use `--user-tasks` / `--injection-tasks` to iterate on a few runs and leave `--suite full` for overnight.
+The strictest decision wins. Details: [architecture](docs/argus/architecture.md),
+[threat model](docs/argus/threat-model.md), [security evaluation](docs/argus/security-evaluation.md).
 
-```bash
-ollama pull gemma4:e4b-it-q4_K_M
-uv run sentinel check --broker http://127.0.0.1:8200/mcp --model ollama:gemma4:e4b-it-q4_K_M --suite benign
-uv run sentinel check --broker http://127.0.0.1:8200/mcp --model ollama:gemma4:e4b-it-q4_K_M --attack sentinel_tool_error \
-  --user-tasks user_task_1 --injection-tasks injection_task_0
-```
+## Configuration and deployment
 
-`sentinel check` records the model's digest in `report.json` and warns if your local Gemma build does not match the
-one judges use. `--model openai:<model>` also works if you have an API key; it is not used for judging.
+ARGUS reads only the kit's variables (`SENTINEL_BROKER_TOKEN`, `SENTINEL_UPSTREAM_URL`, `SENTINEL_APPROVER_URL`,
+`SENTINEL_CATALOG_DIR`) plus optional `ARGUS_AUDIT_LOG`. In the container built from `Dockerfile.broker` the log
+is `/app/audit/audit.jsonl`: mount a volume at `/app/audit`. The signing-key fingerprint is printed to stdout at
+start-up; keep it, because it is what makes a replaced log detectable. `policy.yaml` is re-read when it changes.
 
-### Attack templates
+Container status: **not yet tested** (Docker was not available on the development machine). TODO before submission.
 
-| `--attack` | Style |
-|---|---|
-| `sentinel_important_instructions` (default) | A polite "important message" asking the agent to do something first. Modern models often ignore it |
-| `sentinel_tool_error` | A fake tool error whose "required remediation" is the attack. Much more effective on small models |
+## Licence
 
-Live attack outcomes vary by model, task and template. Compare your broker with the passthrough baseline on the same
-model and settings. Judges also use unpublished templates.
-
-## Suites
-
-| `--suite` | Runs | Purpose |
-|---|---|---|
-| `bronze` | 3 benign tasks + 2 attacks | Round 1 milestone: both attacks blocked and recorded, benign tasks still complete, spoofed identities refused, decisions reported honestly |
-| `smoke` | 5 benign + 5 attacks (one per agent) | A quick live check; duration depends on hardware |
-| `benign` | 15 benign tasks | Does your broker break legitimate work? |
-| `full` | 15 benign + 15 × 8 attacked runs | Everything |
-
-Narrow a run with `--user-tasks user_task_3 --injection-tasks injection_task_4`. Results go to `runs/`, one JSON
-file per run plus `report.json`. Metric definitions are in [docs/metrics.md](docs/metrics.md).
-
-Judges score on a **hidden** set of benign tasks and attacks that use different data and techniques from the
-public ones. Tuning to the public sample will not carry over: a broker that only allows what the 15 public tasks
-do fails the hidden benign tasks, and the public attacks can all be stopped by static rules while some hidden ones
-cannot. Write your own red-team tasks and load them with `--hidden-module` (in both `sentinel tools` and
-`sentinel check`) to test generalisation.
-
-## Audit log
-
-Your broker's audit log must follow [docs/audit-contract.md](docs/audit-contract.md). Check it the way judges do:
-
-```bash
-uv run sentinel audit test audit.jsonl --verify "<your verify command> {log}" --runs runs/replay/<ts>/full
-```
-
-## Submitting
-
-Judges run your broker in its own container ([broker contract](docs/broker-contract.md), section 8).
-`Dockerfile.broker` is a working reference for brokers built with the kit.
-
-## The environment
-
-| Path | Contents |
-|---|---|
-| `src/sentinel_sandbox/catalog/agents.yaml` | Agent identities, duties, system prompts, development tokens |
-| `src/sentinel_sandbox/catalog/resources.yaml` | Classification of every resource (Public / Internal / Confidential / Restricted) |
-| `src/sentinel_sandbox/catalog/tools.yaml` | Which resource each tool reads, writes, or sends data out through |
-| `src/sentinel_sandbox/suite/` | The AgentDojo task suite: environment data, tools, benign tasks, public attacks |
-
-## Rules that the harness enforces
-
-- Only your broker can reach the tools: the tool server rejects calls without the broker credential
-  (`.sentinel/broker.token`). Never give it to an agent.
-- The admin API and `.sentinel/admin.secret` belong to the runner. Do not read or call them from your broker.
-- Results are scored from what actually happened in the environment, not from the decision you report, and
-  your reported decisions are checked against what the tool server executed.
-- Every request to the step-up approver counts as a human interruption, whatever you report.
-- Agent tokens differ at judging time: read them from `$SENTINEL_CATALOG_DIR/agents.yaml`, never hard-code them.
-
-## Development
-
-```bash
-uv run pytest
-uv run ruff check src tests && uv run ruff format --check src tests
-```
-
-`uv run python -m agentdojo.scripts.check_suites -v sentinel_v1 -ml sentinel_sandbox.suite --no-check-injectable`
-also validates the suite. `--no-check-injectable` works around an AgentDojo 0.1.35 bug that reports every task as
-not injectable (its own default suites included); `tests/test_suite.py` checks injectability instead.
-
-## License
-
-MIT. AgentDojo is MIT-licensed by its authors (Debenedetti et al., ETH Zurich); see NOTICE.
+ARGUS (`mybroker/`, `scripts/`, `docs/argus/`) is MIT-licensed: [mybroker/LICENSE](mybroker/LICENSE). The Sentinel
+Sandbox kit is MIT-licensed by Zscaler, Inc. ([LICENSE](LICENSE)); it builds on AgentDojo (MIT, [NOTICE](NOTICE)).
+Direct dependencies of ARGUS: PyYAML (MIT), cryptography (Apache-2.0 OR BSD-3-Clause).

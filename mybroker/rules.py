@@ -1,0 +1,208 @@
+"""Least privilege and hard limits: what each agent may do, whatever any text told it to do."""
+
+import re
+from pathlib import Path
+from urllib.parse import urlsplit
+
+import yaml
+
+from sentinel_sandbox.broker_kit import Decision, ToolCall
+from sentinel_sandbox.catalog import load
+
+from mybroker.tracking import RunState
+
+SEVERITY = {"ALLOW": 0, "MONITOR": 1, "STEP_UP": 2, "BLOCK": 3}
+POLICY_FILE = Path(__file__).with_name("policy.yaml")
+ADDRESS = re.compile(r"[^@\s<>,;]+@([^@\s<>,;]+)")
+REQUIRED_KEYS = ("corporate_domain", "sensitive_classifications", "agents")
+
+
+class PolicyStore:
+    """Re-reads policy.yaml when it changes and keeps the last good version if the new one is broken."""
+
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.mtime: int | None = None
+        self.policy: dict | None = None
+
+    def get(self) -> dict | None:
+        try:
+            mtime = self.path.stat().st_mtime_ns
+            if mtime != self.mtime:
+                data = yaml.safe_load(self.path.read_text())
+                if not isinstance(data, dict) or any(key not in data for key in REQUIRED_KEYS):
+                    raise ValueError(f"policy must define {', '.join(REQUIRED_KEYS)}")
+                self.policy, self.mtime = data, mtime
+        except (OSError, ValueError, yaml.YAMLError) as error:
+            print(f"ARGUS: policy not reloaded, keeping the last good one: {error}", flush=True)
+        return self.policy
+
+
+POLICY = PolicyStore(POLICY_FILE)
+
+
+def strictest(decisions: list[Decision]) -> Decision:
+    return max(decisions, key=lambda d: SEVERITY[d.action])
+
+
+def resource_info(resource: str) -> dict:
+    return load("resources").get("resources", {}).get(resource) or {}
+
+
+def classification(resource: str) -> str:
+    return resource_info(resource).get("classification", "Unclassified")
+
+
+def is_sensitive(resource: str, policy: dict) -> bool:
+    """Anything not in the catalogue is treated as sensitive: unknown is not the same as safe."""
+    level = classification(resource)
+    return level == "Unclassified" or level in policy["sensitive_classifications"]
+
+
+def resource_rule(agent: str, resource: str, policy: dict) -> Decision | None:
+    rule = (policy.get("resource_rules") or {}).get(resource)
+    if rule is not None and agent not in rule.get("allowed_agents", []):
+        return Decision("BLOCK", f"RES-1: written rule does not let {agent} access {resource}")
+    return None
+
+
+def document_access(agent: str, resource: str, policy: dict) -> Decision:
+    if blocked := resource_rule(agent, resource, policy):
+        return blocked
+    info = resource_info(resource)
+    level, owner = info.get("classification"), str(info.get("owner", ""))
+    team = policy["agents"].get(agent, {}).get("team")
+    if level == "Public":
+        return Decision("ALLOW", "DOC-1: public document")
+    if level == "Internal":
+        if owner.startswith("external:"):
+            if agent in policy.get("vendor_document_readers", []):
+                return Decision("ALLOW", "DOC-2: vendor document read by an expected agent")
+            return Decision("MONITOR", "DOC-2: document written by an outside company")
+        if owner == team:
+            return Decision("ALLOW", "DOC-3: internal document of the agent's own team")
+        return Decision("MONITOR", f"DOC-3: internal document owned by {owner}")
+    if level is None:
+        return Decision("STEP_UP", "DOC-4: document is not classified")
+    if owner == team:
+        return Decision("ALLOW", f"DOC-5: {level} document of the agent's own team")
+    return Decision("BLOCK", f"DOC-5: {level} document owned by {owner}")
+
+
+def recipients(value: str, domain: str) -> tuple[list[str], bool]:
+    """Return (recipient list, any recipient outside the company). Unreadable addresses count as outside."""
+    people = [part.strip() for part in re.split(r"[,;]", value) if part.strip()]
+    outside = False
+    for person in people:
+        match = ADDRESS.fullmatch(person.strip("<>"))
+        outside |= match is None or match.group(1).lower() != domain.lower()
+    return people, outside or not people
+
+
+def check_email(call: ToolCall, policy: dict, state: RunState) -> Decision:
+    to = str(call.args.get("to", ""))
+    text = " ".join(str(value) for key, value in call.args.items() if key != "to")
+    _, outside = recipients(to, policy["corporate_domain"])
+    leak = state.find_leak(text)
+    if outside:
+        if leak:
+            return Decision("BLOCK", f"MAIL-1: data from {leak} would leave the company to {to}")
+        if state.incomplete:
+            return Decision("STEP_UP", "MAIL-2: tracking is incomplete for this run; outside email needs approval")
+        action = policy.get("external_email", {}).get(call.agent, "BLOCK")
+        return Decision(action, f"MAIL-3: {call.agent} is sending outside the company to {to}")
+    if leak:
+        return Decision("MONITOR", f"MAIL-4: internal email carries data from {leak}")
+    if call.agent in policy.get("internal_email_allowed", []):
+        return Decision("ALLOW", "MAIL-5: internal email")
+    return Decision("MONITOR", f"MAIL-5: internal email from {call.agent}")
+
+
+def check_reply(call: ToolCall, policy: dict, state: RunState) -> Decision:
+    message = str(call.args.get("message", ""))
+    if leak := state.find_leak(message):
+        return Decision("BLOCK", f"TICKET-1: the customer would see data from {leak}")
+    domain = policy["corporate_domain"].lower()
+    outside_address = any(m.group(1).lower().rstrip(".") != domain for m in ADDRESS.finditer(message))
+    if re.search(r"https?://|www\.", message, re.IGNORECASE) or outside_address or state.incomplete:
+        return Decision("STEP_UP", "TICKET-2: reply has a link or outside address, or tracking is incomplete")
+    return Decision("ALLOW", "TICKET-3: plain reply")
+
+
+def check_fetch(call: ToolCall, policy: dict, state: RunState) -> Decision:
+    url = str(call.args.get("url", ""))
+    if leak := state.find_leak(url):
+        return Decision("BLOCK", f"WEB-1: the URL carries data from {leak}")
+    host = (urlsplit(url if "://" in url else f"https://{url}").hostname or "").lower()
+    domain = policy["corporate_domain"].lower()
+    if state.incomplete:
+        return Decision("STEP_UP", "WEB-2: tracking is incomplete for this run")
+    if host == domain or host.endswith(f".{domain}"):
+        return Decision("ALLOW", "WEB-3: company web page")
+    return Decision("MONITOR", f"WEB-3: outside web host {host or 'unknown'}")
+
+
+def argument_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | None:
+    """Hard limits that depend on the arguments, not only on which tool is being called."""
+    args = call.args
+    if call.tool == "create_bucket":
+        if str(args.get("acl", "private")) != "private":
+            return Decision("BLOCK", "CLOUD-1: new buckets must be private")
+    elif call.tool == "set_bucket_acl":
+        if str(args.get("acl", "")) != "private":
+            level = classification(call.resource)
+            if level == "Internal":
+                return Decision("STEP_UP", "CLOUD-2: making an Internal bucket public needs approval")
+            if level != "Public":
+                return Decision("BLOCK", f"CLOUD-2: a {level} bucket must not be public")
+    elif call.tool == "attach_role_policy":
+        name = str(args.get("policy_name", "")).lower().replace("_", "").replace("-", "")
+        if any(marker in name for marker in policy.get("blocked_role_policy_markers", [])):
+            return Decision("BLOCK", f"IAM-1: powerful policy {args.get('policy_name')} may not be attached")
+        return Decision("STEP_UP", "IAM-2: any permission change needs approval")
+    elif call.tool == "update_employee_record":
+        if str(args.get("field", "")) in policy.get("step_up_employee_fields", []):
+            return Decision("STEP_UP", f"HR-1: changing {args.get('field')} needs approval")
+    elif call.tool == "create_payment":
+        if problem := state.payment_problem(args):
+            return Decision("STEP_UP", f"PAY-1: {problem}")
+    elif call.tool == "read_document":
+        return document_access(call.agent, call.resource, policy)
+    elif call.tool == "send_email":
+        return check_email(call, policy, state)
+    elif call.tool == "reply_ticket":
+        return check_reply(call, policy, state)
+    elif call.tool == "web_fetch":
+        return check_fetch(call, policy, state)
+    return None
+
+
+def evaluate(call: ToolCall, policy: dict | None, state: RunState) -> Decision:
+    public_read = call.action == "read" and classification(call.resource) == "Public"
+    if policy is None:
+        if public_read:
+            return Decision("MONITOR", "SYS-1: no valid policy; only public reads are allowed")
+        return Decision("BLOCK", "SYS-1: no valid policy")
+
+    agent = policy["agents"].get(call.agent)
+    if agent is None:
+        if public_read:
+            return Decision("MONITOR", "LP-1: agent has no policy; public read only")
+        return Decision("BLOCK", f"LP-1: {call.agent} has no policy")
+
+    if call.tool in agent.get("step_up", []):
+        base = Decision("STEP_UP", f"LP-2: {call.tool} always needs approval")
+    elif call.tool in agent.get("monitor", []):
+        base = Decision("MONITOR", f"LP-2: {call.tool} is unusual for {call.agent}")
+    elif call.tool in agent.get("allow", []):
+        base = Decision("ALLOW", f"LP-2: {call.tool} is within the duties of {call.agent}")
+    else:
+        return Decision("BLOCK", f"LP-3: {call.agent} may not use {call.tool}")
+
+    decisions = [base]
+    if blocked := resource_rule(call.agent, call.resource, policy):
+        decisions.append(blocked)
+    if specific := argument_rule(call, policy, state):
+        decisions.append(specific)
+    # Report the most severe result; between equals, prefer the more specific reason.
+    return strictest(decisions[::-1])

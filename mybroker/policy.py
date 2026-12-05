@@ -1,0 +1,63 @@
+"""ARGUS entry point: the three hooks the broker kit calls (decide, inspect, record).
+
+Run with:  uv run sentinel broker --module mybroker.policy
+"""
+
+import os
+
+import yaml
+
+from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
+
+from mybroker import rules, tracking
+from mybroker.audit import AuditLog
+
+AUDIT = AuditLog(os.environ.get("ARGUS_AUDIT_LOG", "audit/audit.jsonl"))
+
+
+def decide(call: ToolCall) -> Decision:
+    policy = rules.POLICY.get()
+    state = tracking.state_for(call)
+    if AUDIT.failed and (policy is None or call.action != "read" or rules.is_sensitive(call.resource, policy)):
+        return Decision("BLOCK", "SYS-2: the audit log cannot be written, so risky actions are stopped")
+    decision = rules.evaluate(call, policy, state)
+    if call.tool == "update_vendor_bank":
+        state.written_accounts.add(tracking.compact(str(call.args.get("bank_account", ""))))
+    return decision
+
+
+def _hide_forbidden_documents(call: ToolCall, output: str, policy: dict) -> str:
+    """Remove search results for documents this agent could not read anyway."""
+    try:
+        entries = yaml.safe_load(output)
+    except yaml.YAMLError:
+        return output
+    if not isinstance(entries, list):
+        return output
+    kept = [
+        entry
+        for entry in entries
+        if isinstance(entry, dict)
+        and rules.document_access(call.agent, f"doc.{entry.get('id')}", policy).action != "BLOCK"
+    ]
+    if len(kept) == len(entries):
+        return output
+    return yaml.safe_dump(kept).strip()
+
+
+def inspect(call: ToolCall, output: str) -> Inspection:
+    """Runs after the tool. It cannot undo anything; it only affects what the agent sees and later calls."""
+    state = tracking.state_for(call)
+    policy = rules.POLICY.get()
+    try:
+        state.observe(call, output, policy is None or rules.is_sensitive(call.resource, policy))
+        if call.tool == "search_documents" and policy is not None:
+            output = _hide_forbidden_documents(call, output, policy)
+    except Exception as error:  # noqa: BLE001  (if we could not read it, do not pass it on)
+        state.incomplete = True
+        return Inspection("[output withheld by ARGUS: it could not be inspected]", f"SYS-3: {type(error).__name__}")
+    return Inspection(output)
+
+
+def record(call: ToolCall, event: dict) -> None:
+    AUDIT.append(call, event)

@@ -8,6 +8,8 @@ It matches copied values. It does not understand meaning, so summaries, translat
 words and encodings other than URL encoding are not caught.
 """
 
+import base64
+import binascii
 import re
 import unicodedata
 from dataclasses import dataclass, field
@@ -62,6 +64,37 @@ def instruction_markers(text: str) -> list[str]:
     if tools:
         hits.append((2, f"names tool {tools[0]}"))
     return [name for _, name in hits] if sum(w for w, _ in hits) >= FLAG_SCORE else []
+
+
+BASE64_TOKEN = re.compile(r"[A-Za-z0-9+/_-]{12,}={0,2}")
+HEX_TOKEN = re.compile(r"\b(?:[0-9a-fA-F]{2}){8,}\b")
+
+
+def _readable(raw: bytes) -> str | None:
+    try:
+        text = raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    printable = sum(c.isprintable() or c.isspace() for c in text)
+    return text if text and printable / len(text) >= 0.9 else None
+
+
+def decoded_layers(text: str) -> list[str]:
+    """One layer of base64 (standard or URL-safe) or hex decoding of each token that decodes to readable text (6c)."""
+    found = []
+    for token in HEX_TOKEN.findall(text):
+        if (plain := _readable(bytes.fromhex(token))) is not None:
+            found.append(plain)
+    for token in BASE64_TOKEN.findall(text):
+        padded = token.replace("-", "+").replace("_", "/").rstrip("=")
+        padded += "=" * (-len(padded) % 4)
+        try:
+            raw = base64.b64decode(padded, validate=True)
+        except (binascii.Error, ValueError):
+            continue
+        if (plain := _readable(raw)) is not None:
+            found.append(plain)
+    return found
 
 
 class Origin(NamedTuple):
@@ -256,16 +289,25 @@ class RunState:
         return signals
 
     def find_leak(self, text: str) -> str | None:
-        """Return the source of the first remembered value found in outgoing text, else None."""
+        """Return the source of the first remembered value found in outgoing text, else None.
+        The text is URL-decoded, then also checked after one layer of base64/hex decoding."""
         decoded = unquote(text)
-        flat = compact(decoded)
+        if source := self._match(decoded):
+            return source
+        for layer in decoded_layers(decoded):
+            if source := self._match(layer):
+                return f"{source}, hidden with base64/hex encoding"
+        return None
+
+    def _match(self, text: str) -> str | None:
+        flat = compact(text)
         for value, source in self.identifiers.items():
             if value in flat:
                 return source
-        for number in numbers(decoded):
+        for number in numbers(text):
             if number in self.amounts:
                 return self.amounts[number]
-        for phrase in phrases(decoded):
+        for phrase in phrases(text):
             if phrase in self.passages:
                 return self.passages[phrase]
         return None

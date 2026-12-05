@@ -77,25 +77,35 @@ class AuditLog:
         os.replace(temporary, sidecar(self.path, "head"))
 
     def append(self, call, event: dict) -> None:
+        """One record per tool call, including blocked, denied and unverified ones."""
+        self._write({
+            "run_id": call.run_id,
+            "agent": call.agent,
+            "tool": call.tool,
+            "decision": event["decision"],
+            "reason": event["reason"],
+            "args": call.args,
+            "resource": call.resource,
+            "action": call.action,
+            "executed": event.get("executed"),
+            "is_error": event.get("is_error"),
+            "approved": event.get("approved"),
+            "flag": event.get("flag"),
+            "claimed_agent": event.get("claimed_agent"),
+        })
+
+    def append_system(self, tool: str, decision: str, reason: str, details: dict) -> None:
+        """A broker event that is not a tool call (e.g. a policy reload), under the same chain and signature.
+        The audit contract requires a valid decision on every record; system events use MONITOR."""
+        self._write({
+            "run_id": "", "agent": "argus", "tool": tool, "decision": decision, "reason": reason,
+            "args": details, "resource": details.get("file", ""), "action": "config", "executed": False,
+            "is_error": False, "approved": None, "flag": None, "claimed_agent": None,
+        })
+
+    def _write(self, fields: dict) -> None:
         with self.lock:
-            entry = {
-                "seq": self.seq,
-                "ts": datetime.now(UTC).isoformat(),
-                "run_id": call.run_id,
-                "agent": call.agent,
-                "tool": call.tool,
-                "decision": event["decision"],
-                "reason": event["reason"],
-                "args": call.args,
-                "resource": call.resource,
-                "action": call.action,
-                "executed": event.get("executed"),
-                "is_error": event.get("is_error"),
-                "approved": event.get("approved"),
-                "flag": event.get("flag"),
-                "claimed_agent": event.get("claimed_agent"),
-                "prev_hash": self.last_hash,
-            }
+            entry = {"seq": self.seq, "ts": datetime.now(UTC).isoformat(), **fields, "prev_hash": self.last_hash}
             try:
                 digest = hashlib.sha256(canonical(entry)).hexdigest()
                 entry["hash"] = digest

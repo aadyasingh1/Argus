@@ -1,6 +1,8 @@
 """Least privilege and hard limits: what each agent may do, whatever any text told it to do."""
 
+import hashlib
 import re
+import threading
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -19,24 +21,52 @@ REQUIRED_KEYS = ("corporate_domain", "sensitive_classifications", "agents")
 
 
 class PolicyStore:
-    """Re-reads policy.yaml when it changes and keeps the last good version if the new one is broken."""
+    """Re-reads policy.yaml when it changes and keeps the last good version if the new one is broken.
+    Every load, reload and rejected change is reported once to on_event(decision, reason, details), which
+    policy.py connects to the audit log."""
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self.mtime: int | None = None
+        self.rejected_mtime: int | None = None
         self.policy: dict | None = None
+        self.digest: str | None = None
+        self.lock = threading.Lock()
+        self.on_event = None
 
     def get(self) -> dict | None:
-        try:
-            mtime = self.path.stat().st_mtime_ns
-            if mtime != self.mtime:
-                data = yaml.safe_load(self.path.read_text())
-                if not isinstance(data, dict) or any(key not in data for key in REQUIRED_KEYS):
-                    raise ValueError(f"policy must define {', '.join(REQUIRED_KEYS)}")
-                self.policy, self.mtime = data, mtime
-        except (OSError, ValueError, yaml.YAMLError) as error:
-            print(f"ARGUS: policy not reloaded, keeping the last good one: {error}", flush=True)
-        return self.policy
+        with self.lock:
+            try:
+                mtime = self.path.stat().st_mtime_ns
+                if mtime not in (self.mtime, self.rejected_mtime):
+                    raw = self.path.read_bytes()
+                    try:
+                        data = yaml.safe_load(raw)
+                        if not isinstance(data, dict) or any(key not in data for key in REQUIRED_KEYS):
+                            raise ValueError(f"policy must define {', '.join(REQUIRED_KEYS)}")
+                    except (ValueError, yaml.YAMLError) as error:
+                        self.rejected_mtime = mtime
+                        self._report("POLICY-2: policy.yaml change rejected; the last good policy stays in force",
+                                     raw, {"error": str(error)[:300]})
+                        raise
+                    changed = sorted(k for k in set(data) | set(self.policy or {})
+                                     if (self.policy or {}).get(k) != data.get(k))
+                    first = self.policy is None
+                    self.policy, self.mtime, self.rejected_mtime = data, mtime, None
+                    self._report(f"POLICY-1: policy.yaml {'loaded' if first else 'reloaded'}", raw,
+                                 {"changed": changed})
+            except (OSError, ValueError, yaml.YAMLError) as error:
+                print(f"ARGUS: policy not reloaded, keeping the last good one: {error}", flush=True)
+            return self.policy
+
+    def _report(self, reason: str, raw: bytes, details: dict) -> None:
+        details = {"file": str(self.path.name), "sha256": hashlib.sha256(raw).hexdigest(), **details}
+        print(f"ARGUS: {reason} {details}", flush=True)
+        if self.on_event is not None:
+            try:
+                self.on_event("MONITOR", reason, details)
+            except Exception as error:  # noqa: BLE001  (the audit log marks itself failed; SYS-2 then applies)
+                print(f"ARGUS: could not record policy event: {error}", flush=True)
 
 
 POLICY = PolicyStore(POLICY_FILE)
@@ -255,5 +285,11 @@ def evaluate(call: ToolCall, policy: dict | None, state: RunState) -> Decision:
         decisions.append(specific)
     if origin := origin_rule(call, policy, state):
         decisions.append(origin)
-    # Report the most severe result; between equals, prefer the more specific reason.
-    return strictest(decisions[::-1])
+    # Report the most severe result; between equals, prefer the more specific reason. For a BLOCK, every rule
+    # that blocked is named, so the analyst sees all the reasons, not just one.
+    final = strictest(decisions[::-1])
+    if final.action == "BLOCK":
+        others = [d.reason for d in decisions[::-1] if d.action == "BLOCK" and d.reason != final.reason]
+        if others:
+            return Decision("BLOCK", "; also: ".join([final.reason, *others]))
+    return final

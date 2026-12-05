@@ -13,6 +13,9 @@ from mybroker import rules, tracking
 from mybroker.audit import AuditLog
 
 AUDIT = AuditLog(os.environ.get("ARGUS_AUDIT_LOG", "audit/audit.jsonl"))
+rules.POLICY.on_event = lambda decision, reason, details: AUDIT.append_system(
+    "policy.reload", decision, reason, details
+)
 
 
 def decide(call: ToolCall) -> Decision:

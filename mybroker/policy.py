@@ -9,9 +9,10 @@ import yaml
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
-from mybroker import rules, tracking
+from mybroker import approval, rules, tracking
 from mybroker.audit import AuditLog
 
+approval.install()  # refuses to start if the approval deadline cannot be confirmed
 AUDIT = AuditLog(os.environ.get("ARGUS_AUDIT_LOG", "audit/audit.jsonl"))
 rules.POLICY.on_event = lambda decision, reason, details: AUDIT.append_system(
     "policy.reload", decision, reason, details

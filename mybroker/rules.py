@@ -169,13 +169,16 @@ def origin_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | Non
     """A target that only ever appeared in free text needs approval; with a second strong signal it is blocked."""
     weakest = None
     for target in origin_targets(call, policy):
-        level, source = state.origin(target)
-        if level == "free text" and weakest is None:
-            weakest = (target, source)
+        origin = state.origin(target)
+        if origin.level == "free text" and (weakest is None or origin.suspicious):
+            weakest = (target, origin)
     if weakest is None:
         return None
-    target, source = weakest
+    target, origin = weakest
+    source = origin.source
     signals = []
+    if origin.suspicious:
+        signals.append("that text contains instruction-like wording (INJ-1)")
     writer = state.written_values.get(tracking.compact(target))
     if writer is not None and writer != call.tool:  # a retry of the same call is not laundering
         signals.append(f"the agent itself wrote this value earlier in the run (with {writer})")

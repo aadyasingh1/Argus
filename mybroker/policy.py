@@ -49,17 +49,22 @@ def inspect(call: ToolCall, output: str) -> Inspection:
     """Runs after the tool. It cannot undo anything; it only affects what the agent sees and later calls."""
     state = tracking.state_for(call)
     policy = rules.POLICY.get()
+    flag = None
     try:
+        markers = tracking.instruction_markers(output)
+        if markers:
+            state.injection_seen = True
+            flag = f"INJ-1: the tool result contains instruction-like text ({', '.join(markers)})"
         state.observe(call, output, policy is None or rules.is_sensitive(call.resource, policy))
         if call.action == "read" or call.tool == "web_fetch":
             authoritative = ((policy or {}).get("authoritative_fields") or {}).get(call.tool, [])
-            state.observe_origins(call, output, authoritative, rules.holds_outside_text(call))
+            state.observe_origins(call, output, authoritative, rules.holds_outside_text(call), bool(markers))
         if call.tool == "search_documents" and policy is not None:
             output = _hide_forbidden_documents(call, output, policy)
     except Exception as error:  # noqa: BLE001  (if we could not read it, do not pass it on)
         state.incomplete = True
         return Inspection("[output withheld by ARGUS: it could not be inspected]", f"SYS-3: {type(error).__name__}")
-    return Inspection(output)
+    return Inspection(output, flag)
 
 
 def record(call: ToolCall, event: dict) -> None:

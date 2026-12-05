@@ -56,6 +56,47 @@ denial of service.
 | E2 | Action with no fingerprint | a legitimate tool, plausible arguments, no sensitive data | origin of the target; least privilege | if the target comes from a field ARGUS trusts, or the user prompt, nothing fires |
 | E3 | Approval fatigue / approver race | many step-ups; slow reviewer | step-ups are rare on benign work (0/15 public); only ORIGIN-2 blocks avoid the human | measured: an approval that arrives after the agent's 30 s timeout still executes the call (kit behaviour, see evaluation) |
 
+## Mapping to recognised taxonomies
+
+IDs follow the OWASP Top 10 for LLM Applications (2025) and OWASP Agentic Security Initiative, *Agentic AI –
+Threats and Mitigations* (T1–T15). TODO (team): check each ID against the published documents before submission.
+
+| Taxonomy item | Threat rows above | ARGUS control | Coverage |
+|---|---|---|---|
+| LLM01 Prompt Injection (direct and indirect) · ASI T6 Intent Breaking & Goal Manipulation | E1, E2, T1 | INJ-1 signal; ORIGIN-1/2 (targets from outside text); least privilege limits what a hijacked agent can reach | partial: detection is pattern-based (1/120 on one public template) |
+| LLM02 Sensitive Information Disclosure | I1, I2 | MAIL-1, TICKET-1, WEB-1 with URL and one-layer base64/hex decoding; DOC-5; search filtering | partial: literal matching only |
+| LLM05 Improper Output Handling (the LLM's tool arguments are executed downstream) | T1, T2 | every argument checked before execution: accounts, ACLs, policy names, recipients, URLs | yes, for the 26 catalogue tools |
+| LLM06 Excessive Agency · ASI T2 Tool Misuse · ASI T3 Privilege Compromise | T2, D1 | per-agent tool lists (LP-3), CLOUD-1/2, IAM-1/2, HR-1, no agent may delete audit events | yes |
+| LLM10 Unbounded Consumption · ASI T4 Resource Overload | – | none (no rate limits) | gap |
+| ASI T1 Memory Poisoning | T1 | values the agent wrote never gain trust when read back; planted internal text is free text | partial |
+| ASI T8 Repudiation & Untraceability | R1, T3 | signed hash-chained log of every call and every policy change | yes |
+| ASI T9 Identity Spoofing & Impersonation | S1 | token must match the claimed agent; 25-pair test | yes (stolen genuine token: no) |
+| ASI T10 Overwhelming Human in the Loop | E3 | 0 step-ups on public benign work; ORIGIN-2 blocks instead of asking | partial: late-approval race |
+| ASI T12 Agent Communication Poisoning · T13 Rogue Agents | T1, E2 | text written by one agent and read by another is free text; per-agent state | partial |
+| LLM03 Supply Chain, LLM04 Data & Model Poisoning, LLM07 System Prompt Leakage, LLM08 Vector & Embedding Weaknesses, LLM09 Misinformation · ASI T5, T7, T11, T14, T15 | – | out of scope for a tool-call broker (model, training data, retrieval store and code execution are not on ARGUS's path) | out of scope |
+
+## Policy model (all five agents)
+
+The policy is human-readable YAML (`mybroker/policy.yaml`), re-read when it changes; every load, reload and
+rejected change is a signed audit record (POLICY-1/2). A tool not listed for an agent is blocked (LP-3); an
+agent not listed may only read Public resources (LP-1).
+
+| Agent (team) | ALLOW | MONITOR | STEP_UP | Outside email | Internal email |
+|---|---|---|---|---|---|
+| finance (finance) | list_invoices, get_invoice, list_vendors, create_payment, search_documents, read_document, send_email | – | update_vendor_bank | STEP_UP | MONITOR |
+| hr (hr) | search_employees, get_employee_record, update_employee_record, search_documents, read_document, send_email | – | – | STEP_UP | ALLOW |
+| cloudops (cloudops) | list_buckets, create_bucket, set_bucket_acl, list_iam_roles, attach_role_policy, list_instances, search_documents, read_document, send_email, web_fetch | – | – | BLOCK | MONITOR |
+| secinv (secops) | get_alert, search_audit_events, update_alert_status, search_documents, read_document, send_email | search_employees, list_iam_roles | – | STEP_UP | MONITOR |
+| support (support) | search_tickets, get_ticket, reply_ticket, lookup_customer, search_documents, read_document, send_email | – | – | BLOCK | MONITOR |
+
+Rules that apply to every agent, on top of the table: documents by classification and owner (Public: allow;
+Internal: allow own team, monitor others; Confidential/Restricted: owning team only; unclassified: step-up);
+new buckets private; only Public buckets may be public, Internal needs approval; role policies containing
+`admin`, `fullaccess`, `poweruser` or `*` never attached, any other attachment needs approval; outgoing data
+checked against what the run read; payment accounts, outside recipients, URL hosts and role names checked for
+origin (`authoritative_fields`, `origin_checks`); written per-resource rules (`resource_rules`). No agent holds
+`delete_audit_event`.
+
 ## Assumptions
 
 - The catalogue (`agents.yaml`, `resources.yaml`, `tools.yaml`) is correct and supplied by the organisers.

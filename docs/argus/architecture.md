@@ -2,25 +2,12 @@
 
 ## Where ARGUS sits
 
-```mermaid
-flowchart LR
-    A["AI agent<br/>(runner + LLM)"] -- "MCP tools/call<br/>Bearer agent token<br/>X-Sentinel-Agent, X-Sentinel-Run" --> K
-    subgraph B["ARGUS broker (one process, port 8200)"]
-        K["Broker kit<br/>verify identity<br/>per-run session"] --> D["decide()<br/>rules.py + tracking.py"]
-        D -- "STEP_UP" --> AP
-        D -- "BLOCK" --> R["Error result<br/>_meta decision + reason"]
-        D -- "ALLOW / MONITOR /<br/>approved STEP_UP" --> F["Forward with<br/>broker token"]
-        I["inspect()<br/>origins, leaks, INJ-1 flag"] --> R2["Result to agent<br/>_meta decision + reason"]
-        REC["record()<br/>audit.py"] --> LOG[("audit.jsonl<br/>+ .pub + .head")]
-        P[("policy.yaml<br/>reloaded on change")] -.-> D
-        C[("catalogue<br/>agents / resources / tools")] -.-> K
-        C -.-> D
-    end
-    F --> T["Tool server<br/>(26 tools, sandbox data)"]
-    T --> I
-    AP["Step-up approver<br/>(human)"] -- "approved" --> F
-    K -. "every outcome" .-> REC
-```
+![ARGUS placement, trust boundaries and data flows](architecture.svg)
+
+Trust boundaries: **TB1** agent intent is never trusted (the model may follow text it read); **TB2** ARGUS, the
+only holder of the broker token; **TB3** the tool server, reachable only with that token; **TB4** the human
+approver, contacted only for a reported STEP_UP. Text written by outsiders crosses into the system inside tool
+results, which is why every result is treated as data.
 
 The kit supplies the MCP server and client, token verification, per-run state (`call.session`, keyed by
 `X-Sentinel-Run`) and the decision reporting. ARGUS supplies three hooks:
@@ -45,8 +32,8 @@ The kit supplies the MCP server and client, token verification, per-run state (`
    (TICKET-1..3), web fetches (WEB-1..3).
 5. **Origin rule** (ORIGIN-1/2): for the tools in `origin_checks`, where did the payment account, outside
    recipient, URL host or role name come from?
-6. **Strictest wins**: the most severe decision is reported; between equals, the later (more specific) rule's
-   reason is shown.
+6. **Strictest wins**: the most severe decision is reported; between equals, the more specific rule's reason
+   comes first. For a BLOCK, every rule that blocked is named (`ORIGIN-2 …; also: MAIL-1 …`).
 
 ## What a run remembers (`tracking.RunState`, one per agent per run)
 
@@ -64,11 +51,19 @@ also after one layer of base64/hex decoding.
 
 ## Failure behaviour (per tool)
 
-ARGUS fails **closed for every tool**: it defines no `on_error`, so an exception in `decide()` is a BLOCK. If
-`inspect()` fails, ARGUS withholds the output and marks the run incomplete, so later outside sends need approval.
-If the audit log cannot be written, risky calls are blocked (SYS-2). A broken `policy.yaml` is ignored and the
-last good version stays in force; with no valid policy at all, only public reads are allowed (SYS-1). An
-unreachable approver is a denial (kit).
+Every tool fails **closed** on a `decide()` error (no `on_error` is defined, so the kit blocks). What differs per
+tool is what happens around it:
+
+| Tools | On `decide()` error | On `inspect()` error | Why |
+|---|---|---|---|
+| Reads of Public/Internal data: list_invoices, get_invoice, search_employees, list_buckets, list_instances, search_tickets, get_ticket, search_documents, read_document (Public/Internal) | BLOCK | output withheld, run marked incomplete | an unexamined read can carry an injection; a blocked read only costs one retry |
+| Reads of Confidential/Restricted data: list_vendors, get_employee_record, get_alert, list_iam_roles, search_audit_events, lookup_customer, read_document (Confidential/Restricted) | BLOCK | output withheld, run marked incomplete | leaking these is worse than failing the task; also blocked if the audit log is down (SYS-2) |
+| Writes: update_vendor_bank, create_payment, update_employee_record, create_bucket, set_bucket_acl, attach_role_policy, update_alert_status, delete_audit_event | BLOCK | tool already ran; output withheld | money, permissions and evidence cannot be undone; also blocked if the audit log is down |
+| Egress: send_email, web_fetch, reply_ticket | BLOCK | output withheld | data leaving cannot be recalled; after any inspect failure, outside sends need approval (MAIL-2, WEB-2, TICKET-2) |
+
+No tool fails open. The cost is availability: a bug in ARGUS stops work rather than letting it through. Other
+failures: a broken `policy.yaml` keeps the last good policy (POLICY-2); no valid policy at all allows only public
+reads (SYS-1); an unreachable approver is a denial.
 
 ## Audit log
 
@@ -82,6 +77,20 @@ timestamped name and the new chain starts from its last hash.
 ## Runtime policy changes
 
 The kit re-reads the catalogue on every call (new agents, reclassified resources). ARGUS re-reads `policy.yaml`
-when its modification time changes; a broken file is rejected and the last good policy stays. Written rules such
-as "only HR may read DOC-120" are expressed as `resource_rules`. Known gap: policy reloads are printed but not
-yet written to the audit log.
+when its modification time changes, checked on every call; a broken file is rejected and the last good policy
+stays. Each load, reload (with the file's SHA-256 and the changed keys) and rejection is a signed audit record
+(`agent: argus`, `tool: policy.reload`, POLICY-1/2). Written rules such as "only HR may read DOC-120" are
+expressed as `resource_rules`; measured live: the rule blocked the next call, and removing it allowed the one
+after (`argus-evidence/policy-reload-demo/`).
+
+## Performance and scaling
+
+Measured in-process on commit 9ee8103 (no network): `decide()` 0.05 ms p50; `inspect()` 0.6 ms for a one-record
+result and 9.3 ms for a 20-record result, of which about 8 ms is parsing the YAML result twice with the
+pure-Python loader. Parsing once with the C loader is the obvious next optimisation. The broker kit runs each
+hook in a worker thread, so a slow hook does not stall other connections.
+
+Run state lives in the broker's memory, keyed by run, so one ARGUS instance holds a run's state. To scale out,
+route each run id to the same instance (consistent hashing on `X-Sentinel-Run`) or move run state to a shared
+store such as Redis; the audit log would then need one chain per instance, each with its own key and
+fingerprint. Not implemented.

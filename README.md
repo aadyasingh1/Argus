@@ -22,7 +22,7 @@ It starts the sandbox tool server and ARGUS, runs the Bronze suite, prints what 
 log, verifies the log against the signing-key fingerprint ARGUS printed at start-up, runs the judges' audit test,
 and stops everything. If port 8100 is taken on your machine, run `SENTINEL_TOOLS_PORT=8110 scripts/demo.sh`.
 
-Expected last lines of the Bronze step (measured on commit `6f1991d`, see [evaluation](docs/argus/security-evaluation.md)):
+Expected last line of the Bronze step (measured on commit `9ee8103`, see [evaluation](docs/argus/security-evaluation.md)):
 
 ```
 BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
@@ -47,7 +47,10 @@ uv run python -m mybroker.audit export audit/audit.jsonl      # ECS-style NDJSON
 uv run sentinel audit test audit/audit.jsonl --verify "uv run python -m mybroker.audit verify {log}" --runs runs/replay/<ts>/full
 ```
 
-Tests: `uv run pytest mybroker/tests` (78 tests; the 27 identity tests need a running broker and are skipped
+All four decisions with their explanations, on real calls through a running ARGUS:
+`uv run python scripts/four_outcomes.py`.
+
+Tests: `uv run pytest mybroker/tests` (81 tests; the 27 identity tests need a running broker and are skipped
 otherwise). The kit's own tests: `uv run pytest tests`. Per-change gate: `scripts/gate.sh <label>`.
 
 ## How ARGUS decides
@@ -63,15 +66,18 @@ otherwise). The kit's own tests: `uv run pytest tests`. Per-change gate: `script
 | Payments | Invoice, amount and account must agree with what the run read | PAY-1 |
 | Failure | Decide errors block; uninspectable output is withheld; no audit log blocks risky calls | SYS-1..3 |
 
-The strictest decision wins. Details: [architecture](docs/argus/architecture.md),
+The strictest decision wins, and a BLOCK names every rule that blocked. Details: [architecture](docs/argus/architecture.md)
+([diagram](docs/argus/architecture.svg)),
 [threat model](docs/argus/threat-model.md), [security evaluation](docs/argus/security-evaluation.md).
 
 ## Configuration and deployment
 
 ARGUS reads only the kit's variables (`SENTINEL_BROKER_TOKEN`, `SENTINEL_UPSTREAM_URL`, `SENTINEL_APPROVER_URL`,
-`SENTINEL_CATALOG_DIR`) plus optional `ARGUS_AUDIT_LOG`. In the container built from `Dockerfile.broker` the log
+`SENTINEL_CATALOG_DIR`) plus optional `ARGUS_AUDIT_LOG`. Container: `docker build -f Dockerfile.broker -t argus .`
+(the kit's reference Dockerfile, which already copies `mybroker/`). In that container the log
 is `/app/audit/audit.jsonl`: mount a volume at `/app/audit`. The signing-key fingerprint is printed to stdout at
-start-up; keep it, because it is what makes a replaced log detectable. `policy.yaml` is re-read when it changes.
+start-up; keep it, because it is what makes a replaced log detectable. `policy.yaml` is re-read when it changes,
+and every load, reload and rejected change is a signed audit record (POLICY-1/2).
 
 Container status: **not yet tested** (Docker was not available on the development machine). TODO before submission.
 

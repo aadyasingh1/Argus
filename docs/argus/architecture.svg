@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 640" font-family="Helvetica, Arial, sans-serif" font-size="13">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#333"/>
+    </marker>
+    <style>
+      .box{fill:#fff;stroke:#333;stroke-width:1.4}
+      .hook{fill:#eef4ff;stroke:#2b5fb3;stroke-width:1.4}
+      .store{fill:#f6f6f6;stroke:#666;stroke-width:1.2}
+      .tb{fill:none;stroke:#c0392b;stroke-width:2;stroke-dasharray:8 5}
+      .tbl{fill:#c0392b;font-weight:bold;font-size:12px}
+      .t{font-size:13px}.s{font-size:11px;fill:#444}.h{font-weight:bold}
+      .ln{stroke:#333;stroke-width:1.4;fill:none;marker-end:url(#a)}
+      .dl{stroke:#777;stroke-width:1.2;fill:none;stroke-dasharray:4 3;marker-end:url(#a)}
+    </style>
+  </defs>
+  <text x="20" y="28" font-size="18" font-weight="bold">ARGUS: placement, trust boundaries and data flows</text>
+  <text x="20" y="44" class="s">Red dashed lines are trust boundaries (TB1-TB4). Solid arrows: tool-call path. Grey dashed: reads of configuration and audit writes.</text>
+
+  <!-- TB1 agent zone -->
+  <rect x="20" y="80" width="200" height="330" class="tb"/>
+  <text x="28" y="98" class="tbl">TB1 untrusted intent</text>
+  <rect x="40" y="120" width="160" height="80" class="box"/>
+  <text x="120" y="148" text-anchor="middle" class="h">AI agent</text>
+  <text x="120" y="166" text-anchor="middle" class="s">runner + LLM (Gemma / replay)</text>
+  <text x="120" y="182" text-anchor="middle" class="s">may be hijacked by text it read</text>
+  <rect x="40" y="250" width="160" height="120" class="box"/>
+  <text x="120" y="274" text-anchor="middle" class="h">Outside content</text>
+  <text x="120" y="294" text-anchor="middle" class="s">invoices, tickets, alerts,</text>
+  <text x="120" y="310" text-anchor="middle" class="s">vendor docs, web pages,</text>
+  <text x="120" y="326" text-anchor="middle" class="s">planted internal text</text>
+  <text x="120" y="350" text-anchor="middle" class="s">(arrives inside tool results)</text>
+
+  <!-- TB2 ARGUS -->
+  <rect x="260" y="80" width="520" height="520" class="tb"/>
+  <text x="268" y="98" class="tbl">TB2 ARGUS broker (container, port 8200; holds the broker token)</text>
+  <rect x="285" y="115" width="470" height="58" class="hook"/>
+  <text x="520" y="138" text-anchor="middle" class="h">Broker kit: verify identity (token must match X-Sentinel-Agent)</text>
+  <text x="520" y="157" text-anchor="middle" class="s">per-run state keyed by X-Sentinel-Run · unverified → BLOCK + audit record</text>
+  <rect x="285" y="195" width="225" height="150" class="hook"/>
+  <text x="397" y="218" text-anchor="middle" class="h">decide()  before the tool</text>
+  <text x="297" y="240" class="s">1 least privilege (LP, RES)</text>
+  <text x="297" y="257" class="s">2 hard limits (DOC CLOUD IAM HR PAY)</text>
+  <text x="297" y="274" class="s">3 data flow: leaks (MAIL TICKET WEB)</text>
+  <text x="297" y="291" class="s">4 origin of targets (ORIGIN-1/2)</text>
+  <text x="297" y="308" class="s">5 strictest wins; all BLOCK reasons named</text>
+  <text x="297" y="330" class="s">→ ALLOW · MONITOR · STEP_UP · BLOCK</text>
+  <rect x="530" y="195" width="225" height="150" class="hook"/>
+  <text x="642" y="218" text-anchor="middle" class="h">inspect()  after the tool</text>
+  <text x="542" y="240" class="s">record origins of values</text>
+  <text x="542" y="257" class="s">remember sensitive values</text>
+  <text x="542" y="274" class="s">flag instruction-like text (INJ-1)</text>
+  <text x="542" y="291" class="s">hide search hits agent may not read</text>
+  <text x="542" y="308" class="s">uninspectable → withhold output</text>
+  <rect x="285" y="370" width="225" height="62" class="store"/>
+  <text x="397" y="395" text-anchor="middle" class="h">policy.yaml</text>
+  <text x="397" y="413" text-anchor="middle" class="s">reloaded on change · POLICY-1/2 logged</text>
+  <rect x="530" y="370" width="225" height="62" class="store"/>
+  <text x="642" y="395" text-anchor="middle" class="h">Run state (tracking.py)</text>
+  <text x="642" y="413" text-anchor="middle" class="s">values, origins, agent writes</text>
+  <rect x="285" y="455" width="470" height="70" class="hook"/>
+  <text x="520" y="478" text-anchor="middle" class="h">record()  every outcome → audit.jsonl</text>
+  <text x="520" y="497" text-anchor="middle" class="s">SHA-256 chain + Ed25519 signature per record · signed head (.head) · public key (.pub)</text>
+  <text x="520" y="513" text-anchor="middle" class="s">key only in memory · fingerprint printed at start → verify / view / ECS export</text>
+  <rect x="285" y="545" width="225" height="42" class="store"/>
+  <text x="397" y="571" text-anchor="middle" class="t">catalogue (read-only)</text>
+  <rect x="530" y="545" width="225" height="42" class="store"/>
+  <text x="642" y="571" text-anchor="middle" class="t">audit volume (/app/audit)</text>
+
+  <!-- TB3 tools -->
+  <rect x="820" y="80" width="260" height="200" class="tb"/>
+  <text x="828" y="98" class="tbl">TB3 tool server (broker token only)</text>
+  <rect x="845" y="120" width="210" height="130" class="box"/>
+  <text x="950" y="146" text-anchor="middle" class="h">Acme Global tools</text>
+  <text x="950" y="166" text-anchor="middle" class="s">26 MCP tools: finance, HR,</text>
+  <text x="950" y="182" text-anchor="middle" class="s">cloud, security, support,</text>
+  <text x="950" y="198" text-anchor="middle" class="s">documents, email, web</text>
+  <text x="950" y="222" text-anchor="middle" class="s">classified resources</text>
+
+  <!-- TB4 approver -->
+  <rect x="820" y="320" width="260" height="130" class="tb"/>
+  <text x="828" y="338" class="tbl">TB4 human approver</text>
+  <rect x="845" y="355" width="210" height="75" class="box"/>
+  <text x="950" y="383" text-anchor="middle" class="h">Step-up approver</text>
+  <text x="950" y="402" text-anchor="middle" class="s">asked only for a reported STEP_UP</text>
+  <text x="950" y="418" text-anchor="middle" class="s">unreachable = denied</text>
+
+  <!-- flows -->
+  <path d="M200,145 L285,140" class="ln"/>
+  <text x="206" y="118" class="s">tools/call</text><text x="206" y="131" class="s">+ token</text>
+  <path d="M285,162 L200,180" class="ln"/>
+  <text x="44" y="218" class="s">← result + decision +</text><text x="44" y="232" class="s">   reason in _meta</text>
+  <path d="M397,173 L397,195" class="ln"/>
+  <path d="M755,140 L845,150" class="ln"/>
+  <text x="762" y="122" class="s">forward if</text><text x="762" y="134" class="s">allowed</text>
+  <path d="M845,225 L755,262" class="ln"/>
+  <text x="790" y="262" class="s">result</text>
+  <path d="M500,345 L500,357 L800,357 L845,385" class="ln"/>
+  <text x="700" y="352" class="s">STEP_UP</text>
+  <path d="M845,425 L790,440 L790,357" class="ln"/>
+  <text x="796" y="450" class="s">approved?</text>
+  <path d="M200,280 L238,280 L238,66 L950,66 L950,120" class="dl"/>
+  <text x="560" y="62" class="s" fill="#777">outside text is stored in tool data and comes back inside results</text>
+  <path d="M397,370 L397,345" class="dl"/>
+  <path d="M642,370 L642,345" class="dl"/>
+  <path d="M520,345 L520,455" class="dl"/>
+  <path d="M642,525 L642,545" class="dl"/>
+  <path d="M397,545 L397,525" class="dl"/>
+  <text x="20" y="625" class="s">Not trusted: agent intent (TB1), any tool-result text. Trusted for identity only after token check. Only ARGUS crosses TB3; only a reported STEP_UP crosses TB4.</text>
+</svg>

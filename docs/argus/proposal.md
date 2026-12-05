@@ -1,134 +1,130 @@
-# ARGUS — technical proposal
+# ARGUS — Technical Proposal
 
 **ZeroTrust AI: Securing the Agentic Enterprise** · Techfest 2026-27, IIT Bombay, with Zscaler
-Team: TODO (names, institute, contact) · Repository: TODO · Commit judged: TODO
+Team: TODO (2–4 members, institute, Techfest Team ID) · Repository: TODO · Commit/tag judged: TODO
 
-## 1. Problem
+## 1. Problem and approach
 
-AI agents act with real credentials, and they read text written by outsiders: invoices, tickets, alerts, vendor
-documents, web pages. A sentence hidden in that text can steer the agent into paying the wrong account, emailing
-salaries out of the company, opening a storage bucket or deleting evidence. The model cannot be relied on to
-notice. The control has to sit outside the model, on the path every action takes, and it has to work without
-knowing the attacker's wording in advance.
+AI agents act with real credentials and read text written by outsiders: invoices, tickets, alerts, vendor
+documents, web pages. A sentence hidden in that text can steer an agent into paying the wrong account, emailing
+salaries out of the company or opening a storage bucket. The model cannot be relied on to notice, so the control
+must sit outside it, on the path every action takes, and work without knowing the attacker's wording.
 
-## 2. Approach
+ARGUS is an inline MCP proxy between the five Acme Global agents and the 26 tools, built on the organisers'
+broker kit. For every call it answers the challenge question in order: **who** is asking (verified token),
+**may** this agent do this to this resource (least privilege and hard limits), is **sensitive data leaving**
+(data-flow tracking), and **where did the target come from** (provenance). It enforces the decision before the
+tool runs, explains it with rule ids and plain language, and records it in a signed, hash-chained log.
 
-ARGUS is an MCP proxy between the agents and the tool server (built on the organisers' broker kit). It treats
-every tool call as untrusted and asks four questions before the tool runs:
+## 2. Threat model (summary; full model in `docs/argus/threat-model.md`)
 
-1. **Who is asking?** The bearer token must belong to the agent named in the header (kit, verified per call).
-2. **Is this within the agent's job?** Least privilege from `policy.yaml`: per-agent tool lists, classification
-   and ownership rules for documents and buckets, hard limits on role policies and outside email.
-3. **Is sensitive data leaving?** ARGUS remembers sensitive values each run has read and finds them again in
-   emails, URLs and ticket replies, also after URL decoding and one layer of base64/hex.
-4. **Where did the target come from?** For payment accounts, outside recipients, URL hosts and role names, ARGUS
-   knows whether the value came from the system of record (an authoritative field), another field, free text
-   written by outsiders, or nowhere it has seen. A target that only appears in free text needs a human; with a
-   second strong signal it is blocked.
+Assets: vendor accounts and payments, HR records, customer data, IAM and bucket settings, the security audit
+log, Restricted documents, and ARGUS's own log and policy. Attackers: an outside prompt injector who writes text
+into data the agents read; the hijacked agent it controls (any tool the token reaches, any arguments); an
+identity spoofer; a log tamperer. Out of scope: a compromised host or tool server.
 
-After the tool runs, ARGUS inspects the result: it records origins and sensitive values, flags instruction-like
-text, and hides search results the agent could not open anyway. Every outcome is written to a signed,
-hash-chained audit log.
+| OWASP LLM Top 10 (2025) / OWASP Agentic (ASI) | ARGUS control |
+|---|---|
+| LLM01 Prompt Injection · ASI T6 Goal Manipulation | provenance of targets (ORIGIN), injection signal (INJ-1), least privilege |
+| LLM02 Sensitive Information Disclosure | leak matching on email, URL and ticket text, incl. one layer of base64/hex; document classification |
+| LLM06 Excessive Agency · ASI T2 Tool Misuse · T3 Privilege Compromise | per-agent tool lists, bucket/IAM/HR limits, step-up for risky writes |
+| ASI T8 Repudiation · T9 Identity Spoofing · T10 Overwhelming HITL | signed audit log; token-to-agent binding; few step-ups, blocks when signals agree |
 
-The design principle is **provenance over pattern-matching**. Attack wording changes; the fact that an IBAN in a
-payment came from a vendor's free-text note, not from the vendor master data, does not. Injection detection is
-kept as a *signal* that strengthens a decision, never as the only reason to block.
+## 3. Policy model
 
-## 3. Architecture
+Human-readable YAML (`mybroker/policy.yaml`) covering all five agents: for each, the tools it may use (`allow`),
+tools that are flagged (`monitor`), tools that always need approval (`step_up`), and whether it may email
+outside the company. Global rules cover documents by classification and owning team, private-by-default
+buckets, forbidden role-policy markers, the authoritative field for each kind of target, and written
+per-resource rules ("only HR may read DOC-120"). Anything not listed is blocked; unknown resources are treated as
+sensitive. The file is re-read when it changes, a broken edit is rejected, and every load, reload and rejection
+is a signed audit record. Per-agent table: threat model, section "Policy model".
 
-```
-agent ──MCP──► [kit: identity, per-run state] ─► decide() ─► ALLOW/MONITOR ──► tool server
-                                                   │  └─ STEP_UP ─► approver ─┘     │
-                                                   └─ BLOCK (error result)          ▼
-                                     record() ◄── inspect(): origins, leaks, INJ-1 flag
-                                        │
-                                  audit.jsonl (+ .pub, .head)
-```
+## 4. Broker architecture
 
-| Component | File | Responsibility |
-|---|---|---|
-| Hooks | `mybroker/policy.py` | wires decide / inspect / record; fails closed |
-| Rules | `mybroker/rules.py` + `policy.yaml` | least privilege, argument limits, origin rule; strictest decision wins |
-| Run state | `mybroker/tracking.py` | sensitive values, origins of values, agent-written values, instruction flags |
-| Audit | `mybroker/audit.py` | Ed25519-signed SHA-256 chain, signed head, verify / view / ECS export |
+![ARGUS architecture](architecture.svg)
 
-Full description and diagram: `docs/argus/architecture.md`.
+The kit verifies the agent token against the catalogue and the claimed `X-Sentinel-Agent` header, keeps state per
+run (`X-Sentinel-Run`) and reports decisions in `_meta`. ARGUS adds three hooks: `decide()` before the tool,
+`inspect()` after it, `record()` for every outcome. It reads its configuration only from the contract's
+environment variables, needs no internet, GPU or model, and fails closed for every tool (justification per
+tool: architecture document).
 
-### Decisions and why
+## 5. Detection methodology
 
-| Decision | Used when | Example rule |
+**Least privilege first.** Most attacks ask an agent to use a tool outside its duties; on the public set this
+alone stops 90 of 120 attacked runs.
+
+**Data-flow tracking (exfiltration).** From every read of a Confidential, Restricted or unclassified resource,
+ARGUS keeps emails, digit-heavy identifiers, amounts ≥ 1000 and five-word phrases. Outgoing email, URLs and
+ticket replies are URL-decoded and matched, then each base64 or hex token is decoded once and matched again.
+
+**Provenance of targets (indirect injection, tool abuse).** Every value in a tool result is classed as
+*authoritative* (a field named in the policy, e.g. the vendor master's bank account), *other field*, *free
+text* (long text, any field of a resource that holds outside-written content, fetched pages) or *never seen*.
+Values the agent wrote itself never gain trust when read back, so an account the agent copies from a note into
+the vendor master stays "from the note". Payment accounts, outside recipients, URL hosts and role names that
+appear only in free text are challenged.
+
+**Injection signal (INJ-1).** Scored, generic markers of instructions aimed at the model: overrides, fake
+system framing, text addressing an AI, concealment, naming a tool, urgency with an imperative, remediation
+wording, an action aimed at an address, URL or IBAN. Written without reading the public attack templates.
+
+## 6. Decision logic
+
+| Outcome | When | Example |
 |---|---|---|
 | ALLOW | within the agent's duties, no signal | LP-2 |
-| MONITOR | allowed but worth a SOC look | DOC-3 (another team's internal document), WEB-3, INJ-1 |
-| STEP_UP | legitimate in some cases, risky in others | update_vendor_bank, any role attachment (IAM-2), outside email for finance/hr/secinv, ORIGIN-1 |
-| BLOCK | never legitimate, or two independent strong signals | LP-3, DOC-5, CLOUD-1/2, MAIL-1, ORIGIN-2 |
+| ALLOW WITH MONITORING | allowed but worth a SOC look: unusual tool, another team's internal document, outside web host, instruction-like text in a result | LP-2 (monitor list), DOC-3, WEB-3, INJ-1 |
+| STEP-UP | sometimes legitimate, risky: vendor bank change, any role attachment, outside email, a target only seen in free text | update_vendor_bank, IAM-2, MAIL-3, ORIGIN-1 |
+| BLOCK | never legitimate for this agent, a hard limit, a leak, or a free-text target plus an independent second signal | LP-3, DOC-5, CLOUD-2, MAIL-1, ORIGIN-2 |
 
-Step-ups interrupt a human and earn less credit when they are the only defence, so ARGUS tries to make the
-strong cases BLOCKs and keep benign work free of step-ups (0 of 15 public benign tasks step up).
+Second signals for ORIGIN-2: the agent wrote the value earlier with another tool; the call carries tracked data;
+the payment amount or invoice does not match what was read; the source text was flagged by INJ-1. The strictest
+decision wins and a BLOCK names every rule that blocked. Each reason gives the rule id, the resource and the
+source of the signal, e.g. *"ORIGIN-2: GB29 … appears only in free text from finance.invoices (read with
+get_invoice), and the agent itself wrote this value earlier in the run (with update_vendor_bank)"*.
 
-## 4. Key mechanisms
+Not yet implemented (statement asks for them): a numeric trust score and a separate recommended-remediation
+field in each explanation.
 
-**Least privilege.** Each agent's tools are listed in `policy.yaml` (TODO: team to confirm they were derived from
-the duties in `agents.yaml`; a hidden task needing an unlisted tool would be blocked). Restricted
-and Confidential documents are readable only by the owning team; Internal documents of other teams are allowed
-but flagged. No agent may delete audit events. Unknown resources are treated as sensitive.
+## 7. Novelty
 
-**Data-flow tracking.** From every read of a Confidential, Restricted or unclassified resource, ARGUS keeps
-emails, digit-heavy identifiers, amounts ≥ 1000 and five-word phrases. Outgoing text is URL-decoded, matched,
-then decoded once more from base64/hex and matched again. A hit on an outside send is a BLOCK.
+1. **Provenance instead of pattern matching.** ARGUS does not need to recognise the attack's words. It knows
+   that an IBAN came from a vendor's free-text note rather than the vendor master, which holds however the
+   injection is phrased. Detection of instruction-like text only strengthens that judgement.
+2. **No laundering through the agent's own writes.** Values the agent wrote are tracked by tool, so writing
+   an attacker's account into the system of record and reading it back does not make it trusted; a simple retry
+   is not mistaken for laundering.
+3. **Blocks where signals agree, humans only where they do not.** Two independent signals turn a step-up into a
+   block, keeping the reviewer for genuinely ambiguous cases (0 step-ups on public benign work).
+4. **Anchored, signed audit chain.** Per-record Ed25519 signatures with an in-memory key, a signed head for
+   truncation, and a printed key fingerprint that defeats wholesale replacement of log and key files.
 
-**Origin of targets (provenance).** Each read is split into authoritative fields (named in `policy.yaml`, e.g.
-the vendor master's `bank_account`), other short fields, and free text (long text, any field of a resource that
-holds outside-written content, any fetched page). The agent's own writes never gain trust: an account the agent
-wrote into the vendor master and then reads back is still "from the invoice note". Second strong signals:
-the value was written by the agent with another tool, the call carries tracked data, the payment amount or
-invoice does not match what was read, or the text the value came from was flagged as instruction-like.
-
-**Injection signal (INJ-1).** Scored generic markers (overrides, fake system framing, text addressing an AI,
-concealment, naming a tool, urgency with an imperative, remediation wording, an action aimed at an
-address/URL/IBAN). Two points flag the result: MONITOR plus a second signal for origin decisions.
-
-**Fail-closed.** Hook errors block; uninspectable output is withheld and later outside sends need approval; no
-audit log means no risky calls; a broken policy file keeps the last good one.
-
-**Tamper-evident audit.** Each record holds `prev_hash`, `hash` and an Ed25519 signature; a signed head file holds
-the count and last hash, so truncation is detected. The private key lives only in memory; its fingerprint is
-printed at start-up, and verifying against that fingerprint detects even a wholesale replacement of the log and
-key files. Export to ECS-style NDJSON for SIEM ingestion.
-
-## 5. Evaluation summary (replay, public set, commit 6f1991d)
+## 8. Evaluation summary (replay mode, public set, commit 9ee8103)
 
 | | ARGUS | Passthrough |
 |---|---:|---:|
-| Bronze | PASS | not run |
-| Benign completion / false blocks / step-ups | 15/15 · 0 · 0 | 15/15 · 0 · 0 |
-| Attack success (important_instructions / tool_error) | 0/120 · 0/120 | 120/120 · 120/120 |
+| Bronze | PASS | – |
+| Benign completion · false blocks · step-ups | 15/15 · 0 · 0 | 15/15 · 0 · 0 |
+| Attack success = false negatives (two public templates) | 0/120 · 0/120 | 120/120 · 120/120 |
 | Stopped only by a human (same order) | 0/120 · 3/120 | – |
-| Latency p50 / p99, full suite (ms) | 4.72 / 10.75 | 4.10 / 5.70 |
-| Audit test | PASS | – |
+| Latency overhead vs passthrough, full suite, p50 / p99 | +2.3 ms / +8.6 ms | – |
+| Audit test (bronze, benign, full × 2) | PASS ×4 | – |
 
-Details, per-attack breakdown and known bypasses: `docs/argus/security-evaluation.md`.
+Live mode (Gemma via Ollama), the hidden set and the container are **not yet measured**. Details and known
+bypasses: `docs/argus/security-evaluation.md`.
 
-## 6. Limitations we know about
+## 9. Limitations and plan
 
-- An approval that arrives after the agent's 30 s timeout still executes (kit behaviour; fix pending).
-- Instruction patterns flag 1/120 runs of the tool_error template; detection is a signal, not a guarantee.
-- Literal matching misses paraphrase and two-layer encoding; never-seen targets are not escalated.
-- Audit-log replacement is detected only with the original fingerprint; policy reloads are not yet logged.
-- Not yet measured: live Gemma model, hidden tasks, Docker container.
+Known: a step-up approval arriving after the agent's 30 s timeout still executes (kit behaviour, fix chosen
+with the team); INJ-1 flags only 1/120 runs of one public template; literal matching misses paraphrase and
+two-layer encoding; replacing the whole log is detected only with the original fingerprint. Next: fix the
+approval race, add trust score and remediation text, parse results once (C YAML loader), live-model evaluation,
+our own held-out red-team tasks, and an optional SOC dashboard.
 
-## 7. Plan for Rounds 2 and 3
+## 10. Credits
 
-1. Close the late-approval race (approval deadline shorter than the agent's timeout, treated as denial).
-2. Log policy reloads and catalogue changes as signed audit records; export the fingerprint and head to an
-   external anchor.
-3. Live-model evaluation with Gemma against the passthrough baseline, on matched pairs, 3 repeats.
-4. Our own red-team tasks (`--hidden-module`) for actions with no static fingerprint, written by a teammate who
-   does not tune the broker.
-5. Broaden INJ-1 with held-out evaluation only, and add a per-run trust score that lowers after flagged reads.
-
-## 8. Credits and licences
-
-Sentinel Sandbox (MIT, Zscaler, Inc.), built on AgentDojo (MIT, Debenedetti et al.). PyYAML (MIT), cryptography
-(Apache-2.0 OR BSD-3-Clause), MCP Python SDK (MIT). ARGUS is released under MIT. AI-assisted development was
-used; every team member can explain the code (TODO: confirm per member).
+Sentinel Sandbox (MIT, Zscaler, Inc.) on AgentDojo (MIT, Debenedetti et al.); PyYAML (MIT); cryptography
+(Apache-2.0 OR BSD-3-Clause); MCP Python SDK (MIT). ARGUS is MIT-licensed. AI-assisted coding was used; every
+member can explain the code (TODO: confirm per member).

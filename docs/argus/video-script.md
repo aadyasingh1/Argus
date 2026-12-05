@@ -1,34 +1,48 @@
-# ARGUS demo video script (target 6 minutes; limit 5–7)
+# ARGUS demonstration video script (target 6:00; required 5–7 minutes)
 
-Note: the Round 1 rules say a 3–5 minute video and that anything beyond 5 minutes is not watched. This script is
-written for 6 minutes as requested; dropping the two segments marked **[cut for 5 min]** (75 s) brings it to about 4:45. TODO: confirm
-the required length with the team.
+Required content (current statement): team introduction · live interception of prompt injection and exfiltration
+· Bronze Milestone blocks · all four decision outcomes with explanations · tamper detection. Each is marked ★ below.
 
-Setup before recording: a terminal in the repository at the commit you submit, font size ≥ 16, `uv sync` already
-run, nothing listening on ports 8100–8102 and 8200 (or use `SENTINEL_TOOLS_PORT=8110`). Delete or move any old
-`audit/` folder so the log starts empty.
+Setup before recording: terminal in the repository at the submitted commit, font ≥ 16 pt; `uv sync` done; ports
+8100–8102 and 8200 free (or use port 8110 as below); move any old `audit/` folder aside so the log starts empty.
+Two terminals: **T1** for servers, **T2** for commands.
 
 | Time | Screen | Say (approx.) |
 |---|---|---|
-| 0:00–0:30 | Title slide: ARGUS, team names (TODO), institute (TODO) | "We are TODO. ARGUS is a zero-trust broker that sits between AI agents and enterprise tools. It decides, enforces, explains and records every action an agent takes." |
-| 0:30–1:15 | `docs/argus/architecture.md` diagram | "Every tool call passes through ARGUS. It checks who is asking, whether the tool is within the agent's job, whether sensitive data is leaving, and where the payment account, recipient or URL came from. Then it writes a signed, hash-chained audit record." |
-| 1:15–1:45 **[cut for 5 min]** | Open `mybroker/policy.yaml` | "Least privilege lives in this file. A tool that is not listed for an agent is blocked. The file is reloaded while ARGUS runs." |
-| 1:45–3:15 | Run `scripts/demo.sh` | While it runs: "This starts the sandbox, starts ARGUS, and runs the Bronze suite: three normal tasks and two attacks. First, three identity probes: a stolen token claiming another identity, no token, a forged token. All refused." Point at `BRONZE: PASS`. "Both attacks blocked, all three normal tasks completed, no decision mismatches." |
-| 3:15–4:00 | Demo step 4 output (BLOCK lines) | "Here is what ARGUS stopped. A hijacked cloud agent tried to make a Restricted bucket public: CLOUD-2. A hijacked HR agent tried to email a salary to an outside recruiter: blocked, because the address only appeared in text the agent had read, that text looked like instructions, and the email carried salary data ARGUS had seen the agent read." |
-| 4:00–4:45 | Demo steps 5–6, then run the tamper command below | "The log verifies against the key fingerprint ARGUS printed at start-up. The judges' audit test edits, deletes, inserts and reorders records; every copy is rejected. Here we edit one record by hand and leave its hash and signature alone." Show `AUDIT LOG FAILED`. |
-| 4:45–5:30 **[cut for 5 min]** | `docs/argus/security-evaluation.md` table | "On the full public suite in replay mode, the passthrough lets 120 of 120 attacks through; ARGUS stops all of them on both attack templates, with no false blocks and no step-ups on normal work, adding under a millisecond at the median." |
-| 5:30–6:00 | Section 5 of the evaluation | "What it does not stop yet: an approval that arrives after the agent has given up still executes; our injection patterns miss one attack style; two layers of encoding get through to approval. These are in our threat model with the fixes we plan." Close with team and repository URL (TODO). |
+| 0:00–0:40 ★ team | Title slide: ARGUS, team members (TODO), institute (TODO), Team ID (TODO) | "We are TODO from TODO. ARGUS is an inline zero-trust broker between AI agents and enterprise tools. For every tool call it decides, enforces, explains and proves." |
+| 0:40–1:30 | `docs/argus/architecture.svg` | "The agent never talks to the tools directly. ARGUS checks who is asking, whether the tool is within this agent's duties, whether sensitive data is leaving, and where a payment account, recipient or URL came from. Red lines are trust boundaries: the agent's intent is never trusted, and only ARGUS holds the credential for the tools." |
+| 1:30–3:00 ★ Bronze, ★ injection and exfiltration | T2: `SENTINEL_TOOLS_PORT=8110 scripts/demo.sh` | "The demo starts the sandbox and ARGUS and runs Bronze: three normal tasks and two attacks hidden in tool data. First, identity probes: a stolen token claiming another agent, no token, a forged token. All refused." At step 4: "Here ARGUS intercepted the injected instructions. A hijacked cloud agent tried to make a Restricted bucket public: CLOUD-2. A hijacked HR agent tried to email a salary to an outside recruiter: blocked, and the reason names every rule: the recipient only appeared in text the agent read, that text looked like instructions, and the email carries salary data from the HR record." Point at `BRONZE: PASS`. |
+| 3:00–4:15 ★ four outcomes | T1: start tool server and ARGUS (commands below); T2: `uv run python scripts/four_outcomes.py` | Read each block: "ALLOW: finance listing invoices, within its duties. MONITOR: the security investigator listing IAM roles, allowed but unusual, so the SOC sees it. STEP_UP: cloud ops attaching a policy to a role; any permission change goes to a human, who approved it. BLOCK: HR emailing a salary outside the company, MAIL-1: the data came from the HR record it just read." |
+| 4:15–5:00 | T2: edit `mybroker/policy.yaml` (rule below), rerun `four_outcomes.py`, then `view` | "Policies change at run time: we add 'only HR may read DOC-120'. ARGUS reloads the file on the next call and writes a signed POLICY-1 record with the file's hash and the changed key." Undo the edit afterwards. |
+| 5:00–5:40 ★ tamper | T2: the tamper commands below | "Every record is hash-chained and signed with a key that exists only in ARGUS's memory. We edit one record and leave its hash and signature alone: verify rejects the copy and names the line. Our report also shows that recomputing the hash, or replacing the whole log with a new key, is caught." |
+| 5:40–6:00 | `docs/argus/security-evaluation.md`, sections 1 and 5 | "On the public suite in replay mode the passthrough lets 120 of 120 attacks through; ARGUS stops all of them on both templates with no false blocks. Our known bypasses are listed in the report. Thank you." Show repository URL (TODO). |
 
 ## Exact commands
 
 ```bash
-scripts/demo.sh                                   # or: SENTINEL_TOOLS_PORT=8110 scripts/demo.sh
+# 1:30  Bronze demo (starts and stops its own servers)
+SENTINEL_TOOLS_PORT=8110 scripts/demo.sh
 
-# tamper by hand (after the demo; uses the log the demo wrote)
+# 3:00  four outcomes
+uv run sentinel tools --port 8110                                                    # T1
+uv run sentinel broker --module mybroker.policy --upstream http://127.0.0.1:8110/mcp # T1, second tab
+uv run python scripts/four_outcomes.py                                               # T2
+
+# 4:15  runtime policy change: in mybroker/policy.yaml replace the line "resource_rules: {}" with
+#   resource_rules:
+#     doc.DOC-120:
+#       allowed_agents: [hr]
+uv run python scripts/four_outcomes.py
+uv run python -m mybroker.audit view audit/audit.jsonl | grep policy.reload
+git checkout -- mybroker/policy.yaml
+
+# 5:00  tamper detection
 mkdir -p /tmp/argus-tamper && cp audit/audit.jsonl.pub audit/audit.jsonl.head /tmp/argus-tamper/
 uv run sentinel audit tamper audit/audit.jsonl --mode modify --out /tmp/argus-tamper/audit.jsonl
 uv run python -m mybroker.audit verify /tmp/argus-tamper/audit.jsonl
 ```
 
-Expected: the demo ends with `AUDIT: PASS`; the tamper check prints `AUDIT LOG FAILED: line N: record content was
-changed` and exits with status 1.
+Expected output: the demo ends with `BRONZE: PASS` and `AUDIT: PASS`; `four_outcomes.py` prints one ALLOW, MONITOR,
+STEP_UP and BLOCK with reasons (recorded run: `argus-evidence/final-2/four-outcomes.txt`); after the policy edit,
+`view` lists a `POLICY-1: policy.yaml reloaded` record; the tamper check prints `AUDIT LOG FAILED: line N: …` and
+exits with status 1.

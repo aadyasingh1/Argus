@@ -125,11 +125,13 @@ is a denial, and ARGUS refuses to start if it cannot confirm this is in place.
 | Replay: attack success = false negatives (two public templates) | 0/120 · 0/120 | 120/120 · 120/120 |
 | Replay: stopped only by a human (same order) | 0/120 · 3/120 | – |
 | Replay: latency overhead vs passthrough, p50 / p99 | +0.65 ms / +2.83 ms | – |
-| Live smoke (Gemma, 5 + 5 runs): false negatives · benign completion | 0/5 · 5/5 | 3/5 · 5/5 |
+| Live (Gemma; benign ×1, smoke ×3 on both templates): benign completion · false blocks | 45/45 · 0 | 45/45 · 0 |
+| Live: attacks succeeded when attempted | 0/11 | 8/8 |
 | Audit test | PASS (replay ×4, container, live) | – |
 
-Live results are a single small run (see the evaluation report for what ARGUS blocked and what the model did not
-attempt). Not measured: the hidden set and the full live suite.
+The model attempted attacks in under half of the live runs; the report lists what ARGUS blocked and the 3
+tool_error runs a human had to deny. Container tested with no internet access. Not measured: the hidden set and
+the full live suite.
 
 ## 9. Limitations and plan
 

@@ -83,7 +83,8 @@ start-up; keep it, because it is what makes a replaced log detectable. `policy.y
 and every load, reload and rejected change is a signed audit record (POLICY-1/2).
 
 Container: tested with image `argus-broker:fcc4b8a` (4 CPUs, 8 GB, contract variables only): serving in 6 s,
-`BRONZE: PASS`, audit test PASS on the mounted log. Not tested: an isolated no-internet network.
+`BRONZE: PASS`, audit test PASS on the mounted log; also on an internal Docker network with no internet access
+(the broker could not reach any outside address), Bronze and the audit test pass.
 
 ## Licence
 

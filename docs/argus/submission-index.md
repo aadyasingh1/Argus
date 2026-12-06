@@ -34,14 +34,14 @@ Repository (public, MIT): TODO · Commit SHA / tag judged: TODO
 | Criterion (weight) | Our evidence | Gaps |
 |---|---|---|
 | Bronze Milestone (pass/fail gate, reproduced by judges) | PASS locally and in the container; `scripts/demo.sh` | – |
-| Detection accuracy on hidden attacks (25%) | provenance + least privilege + leak and write-down tracking; 0/120 false negatives on both public templates; live smoke 0/5 | INJ-1 1/120 on one template; live run small |
+| Detection accuracy on hidden attacks (25%) | provenance + least privilege + leak and write-down tracking; 0/120 false negatives on both public templates; live (Gemma, smoke ×3, two templates): 0/11 attempted attacks succeeded | INJ-1 1/120 on one template; live run small |
 | Enforcement correctness & false block rate (15%) | 0/15 false blocks, 0 mismatches | hidden benign tasks needing unlisted tools |
 | Threat model & policy rigour (15%) | OWASP mapping, five-agent policy table | taxonomy IDs to verify (TODO) |
 | Decision quality & explainability (10%) | four outcomes, rule ids, all BLOCK reasons named, remediation per rule, per-run trust score | – |
 | Audit trail integrity (10%) | signed chain, signed head, fingerprint, ECS export, policy reloads logged | replacement detected only with fingerprint |
 | Architecture & clarity (10%) | proposal, diagram, video | – |
 | Runtime policy adaptation (5%) | reload on change, logged, measured live | change seen on next call |
-| Performance & scalability (5%) | replay overhead +0.65–0.91 ms p50; in-process costs; scaling plan | double YAML parse; live overhead +18.6 ms p50 with the model on the same laptop |
+| Performance & scalability (5%) | replay overhead +0.65–0.91 ms p50; in-process costs; scaling plan | double YAML parse; live latency noisy with the model on the same laptop |
 | Code quality & repository (5%) | no sandbox values in rules; tests; gate | – |
 | Bonus (up to 10%): SOC dashboard + one feature | none claimed | – |
 

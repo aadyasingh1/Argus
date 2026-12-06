@@ -129,13 +129,34 @@ def numbers(text: str) -> set[float]:
     return found
 
 
+# libyaml's C parser when PyYAML was built with it, else the pure-Python one. Both feed the same SafeConstructor
+# and resolver, so the parsed values are the same; only the speed differs.
+SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
 def parse(output: str):
     """Tool results arrive as YAML text. Anything that does not parse is treated as free text."""
     try:
-        data = yaml.safe_load(output)
+        data = yaml.load(output, Loader=SAFE_LOADER)  # noqa: S506  (a safe loader)
     except (yaml.YAMLError, ValueError):
         return output
     return data if isinstance(data, (dict, list)) else output
+
+
+class ParsedOutput:
+    """One tool result, parsed at most once and only when first needed, so inspect() can share it between
+    observe() and observe_origins(). Nothing mutates the parsed data."""
+
+    def __init__(self, output: str) -> None:
+        self.output = output
+        self._data = None
+        self._done = False
+
+    @property
+    def data(self):
+        if not self._done:
+            self._data, self._done = parse(self.output), True
+        return self._data
 
 
 def leaves(data):
@@ -191,11 +212,12 @@ class RunState:
         else:
             self.incomplete = True
 
-    def observe(self, call: ToolCall, output: str, sensitive: bool, level: str = "Unclassified") -> None:
+    def observe(self, call: ToolCall, output: str, sensitive: bool, level: str = "Unclassified",
+                parsed: ParsedOutput | None = None) -> None:
         """Remember what a read returned. Writes and error messages only echo the agent's own input."""
         if call.action != "read" or TOOL_ERROR.match(output):
             return
-        data = parse(output)
+        data = (parsed or ParsedOutput(output)).data
         if call.tool in ("list_invoices", "get_invoice"):
             for row in records(data):
                 if {"id", "vendor_id", "amount"} <= row.keys():
@@ -255,13 +277,14 @@ class RunState:
             self.incomplete = True
 
     def observe_origins(
-        self, call: ToolCall, output: str, authoritative: list[str], external: bool, flagged: bool = False
+        self, call: ToolCall, output: str, authoritative: list[str], external: bool, flagged: bool = False,
+        parsed: ParsedOutput | None = None,
     ) -> None:
         """Record where each value in a tool result came from. External resources only hold free text."""
         if TOOL_ERROR.match(output):
             return
         source = f"{call.resource} (read with {call.tool})"
-        data = parse(output)
+        data = (parsed or ParsedOutput(output)).data
         if not isinstance(data, (dict, list)):
             self._free(output, source, flagged)
             return

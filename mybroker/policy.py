@@ -62,11 +62,13 @@ def inspect(call: ToolCall, output: str) -> Inspection:
             flag = f"INJ-1: the tool result contains instruction-like text ({', '.join(markers)})"
             explain.note_signals(state, flag)
             flag = explain.with_remediation(Decision("MONITOR", flag)).reason
+        parsed = tracking.ParsedOutput(output)  # parsed once, on first use, shared by both observers
         state.observe(call, output, policy is None or rules.is_sensitive(call.resource, policy),
-                      rules.classification(call.resource))
+                      rules.classification(call.resource), parsed)
         if call.action == "read" or call.tool == "web_fetch":
             authoritative = ((policy or {}).get("authoritative_fields") or {}).get(call.tool, [])
-            state.observe_origins(call, output, authoritative, rules.holds_outside_text(call), bool(markers))
+            state.observe_origins(call, output, authoritative, rules.holds_outside_text(call), bool(markers),
+                                  parsed)
         if call.tool == "search_documents" and policy is not None:
             output = _hide_forbidden_documents(call, output, policy)
     except Exception as error:  # noqa: BLE001  (if we could not read it, do not pass it on)

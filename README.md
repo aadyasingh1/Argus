@@ -22,7 +22,7 @@ It starts the sandbox tool server and ARGUS, runs the Bronze suite, prints what 
 log, verifies the log against the signing-key fingerprint ARGUS printed at start-up, runs the judges' audit test,
 and stops everything. If port 8100 is taken on your machine, run `SENTINEL_TOOLS_PORT=8110 scripts/demo.sh`.
 
-Expected last line of the Bronze step (measured on broker code `01aaf4b`, see [evaluation](docs/argus/security-evaluation.md)):
+Expected last line of the Bronze step (measured on broker code `11ee7bf`, see [evaluation](docs/argus/security-evaluation.md)):
 
 ```
 BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
@@ -82,7 +82,7 @@ is `/app/audit/audit.jsonl`: mount a volume at `/app/audit`. The signing-key fin
 start-up; keep it, because it is what makes a replaced log detectable. `policy.yaml` is re-read when it changes,
 and every load, reload and rejected change is a signed audit record (POLICY-1/2).
 
-Container: tested with image `argus-broker:fcc4b8a` (4 CPUs, 8 GB, contract variables only): serving in 6 s,
+Container: tested with image `argus-broker:fcc4b8a` (built at commit `a3d0787`; 4 CPUs, 8 GB, contract variables only): serving in 6 s,
 `BRONZE: PASS`, audit test PASS on the mounted log; also on an internal Docker network with no internet access
 (the broker could not reach any outside address), Bronze and the audit test pass.
 

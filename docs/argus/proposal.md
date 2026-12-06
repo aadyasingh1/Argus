@@ -116,7 +116,7 @@ is a denial, and ARGUS refuses to start if it cannot confirm this is in place.
 5. **Anchored, signed audit chain.** Per-record Ed25519 signatures with an in-memory key, a signed head for
    truncation, and a printed key fingerprint that defeats wholesale replacement of log and key files.
 
-## 8. Evaluation summary (broker code 01aaf4b)
+## 8. Evaluation summary (broker code 11ee7bf)
 
 | | ARGUS | Passthrough |
 |---|---:|---:|

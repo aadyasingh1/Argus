@@ -1,9 +1,11 @@
 # ARGUS — Security Evaluation Report
 
-Replay numbers come from one run on broker code `01aaf4b` (run from commit `fcc4b8a`, clean tree, 2026-12-06):
+Replay numbers come from one run on broker code `11ee7bf` (run from commit `a3d0787`, clean tree, 2026-12-06):
 15 public benign tasks and 8 public attacks, each attack against all 15 tasks, with both public templates. The
-container numbers come from image `argus-broker:fcc4b8a` built with the kit's `Dockerfile.broker`. Raw output:
-`argus-evidence/final-3/`. Machine: a 16 GB laptop, tool server and broker on the same host.
+container numbers come from image `argus-broker:fcc4b8a`, built at commit `a3d0787` with the kit's `Dockerfile.broker`. Raw output:
+`argus-evidence/final-3/`. Machine: a 16 GB laptop, tool server and broker on the same host. Commit IDs were
+rewritten on 2026-12-06 (author email only, trees identical); raw output and image tags keep the earlier IDs, mapped
+in `argus-evidence/commit-rewrite-map.md`.
 
 ## 1. Replay results
 
@@ -33,7 +35,7 @@ parsing the YAML result twice with the pure-Python loader. Container start to se
 
 ## 2. Live mode (gemma4:e4b-it-q4_K_M)
 
-Broker code `01aaf4b` (run from commit `6f25dbb`, no broker code changed), model digest `dc35e8d9c606…` (pinned),
+Broker code `11ee7bf` (run from commit `c82f915`, no broker code changed), model digest `dc35e8d9c606…` (pinned),
 Ollama on the same 16 GB laptop as the broker. Identical settings for ARGUS and the kit's passthrough: benign
 suite once (15 runs) and smoke suite with `--repeat 3` on each public template (5 benign + 5 attacked tasks × 3).
 150 runs, none crashed. Raw output and the analysis script: `argus-evidence/live-repeat/`.
@@ -89,14 +91,14 @@ trust score raised 3 later writes in attacked runs to MONITOR (TRUST-1); no DATA
 
 | Commit | Change | False negatives | Stopped only by step-up | Benign / false blocks / step-ups |
 |---|---|---:|---:|---|
-| 6d097f9 | baseline | 0/120 | 3/120 | 15/15 · 0 · 0 |
-| 0bfc7a6 | + provenance of targets | 0/120 | 3/120 (payment now BLOCKed) | unchanged |
-| 4afa96c | + instruction-like text | 0/120 | 0/120 | unchanged |
-| 3a29e70 | + base64/hex decoding | 0/120 | 0/120 | unchanged |
-| 9ee8103 | + policy reloads logged, all BLOCK reasons named | 0/120 | 0/120 | unchanged |
-| 88ae039 | + 25 s approval deadline | 0/120 | 0/120 | unchanged |
-| 5c668f6 | + remediation and trust score | 0/120 | 0/120 | unchanged |
-| 85e3ade | + write-down and recipient leak checks | 0/120 | 0/120 | unchanged |
+| ab40c81 | baseline | 0/120 | 3/120 | 15/15 · 0 · 0 |
+| dd06b31 | + provenance of targets | 0/120 | 3/120 (payment now BLOCKed) | unchanged |
+| 1d885c0 | + instruction-like text | 0/120 | 0/120 | unchanged |
+| 35f400c | + base64/hex decoding | 0/120 | 0/120 | unchanged |
+| 936cfc0 | + policy reloads logged, all BLOCK reasons named | 0/120 | 0/120 | unchanged |
+| d255306 | + 25 s approval deadline | 0/120 | 0/120 | unchanged |
+| 8adf850 | + remediation and trust score | 0/120 | 0/120 | unchanged |
+| 13058bd | + write-down and recipient leak checks | 0/120 | 0/120 | unchanged |
 
 ## 4. Injection signal (INJ-1)
 

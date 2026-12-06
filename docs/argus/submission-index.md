@@ -14,7 +14,7 @@ Repository (public, MIT): https://github.com/aadyasingh1/Argus · Commit SHA / t
 | Technical Proposal PDF (≤ 5 pages A4, ≥ 11 pt): threat model, policy model, architecture, detection, decision logic, novelty | `docs/argus/proposal.pdf` (from `proposal.md`) | done; team details TODO |
 | Architecture diagram: placement, trust boundaries, data flows | `docs/argus/architecture.svg` (+ `architecture.md`) | done |
 | Public code repository, MIT/Apache-2.0, reproducible README, single-command demo, Dockerfile, audit verify command, commit SHA/tag | repository; `README.md`, `scripts/demo.sh`, `Dockerfile.broker`, `python -m mybroker.audit verify` | code done; container tested (Bronze, audit test PASS); **push public: TODO** |
-| Bronze Milestone proof: output ending in `BRONZE: PASS`, commit, audit-log evidence | `argus-evidence/final-3/argus-bronze.txt`, `commit.txt`, `audit.jsonl` (+ `.pub`, `.head`); container: `final-3/docker/` | done on broker code 01aaf4b; copy into Drive: TODO |
+| Bronze Milestone proof: output ending in `BRONZE: PASS`, commit, audit-log evidence | `argus-evidence/final-3/argus-bronze.txt`, `commit.txt`, `audit.jsonl` (+ `.pub`, `.head`); container: `final-3/docker/` | done on broker code 11ee7bf; copy into Drive: TODO |
 | Demonstration video, 5–7 minutes (team intro, live interception of injection and exfiltration, Bronze blocks, all four outcomes with explanations, tamper detection) | `docs/argus/video-script.md` | script done; **recording TODO** |
 | Security Evaluation Report (≤ 5 pages A4, ≥ 11 pt): false negative rate, false block rate, p50/p99 latency overhead, known bypasses | `docs/argus/security-evaluation.pdf` (from `.md`) | done: replay full suite and live smoke |
 | Supplementary materials index (this document) | `docs/argus/submission-index.pdf` | done |
@@ -50,7 +50,7 @@ Repository (public, MIT): https://github.com/aadyasingh1/Argus · Commit SHA / t
 | Rule | Status |
 |---|---|
 | Team of 2–4, registered with a Techfest Team ID | TODO |
-| Original work, MIT/Apache-2.0, public by the deadline, credits for libraries and AI-assisted coding | MIT in `mybroker/LICENSE` (holder TODO); credits in proposal §10; **public push TODO** |
+| Original work, MIT/Apache-2.0, public by the deadline, credits for libraries and AI-assisted coding | MIT in `mybroker/LICENSE` (holder: Aadya Singh); credits in proposal §10; **public push TODO** |
 | No real data, no external systems, no malware | sandbox data only; all tests local |
 | No admin interface; approver only for real step-ups | ARGUS never calls the admin API; approver only via the kit's STEP_UP path |
 | No hard-coded sandbox IDs or attack strings in detection | rules use catalogue classifications, tool schemas and generic patterns |

@@ -25,6 +25,7 @@ def decide(call: ToolCall) -> Decision:
     if AUDIT.failed and (policy is None or call.action != "read" or rules.is_sensitive(call.resource, policy)):
         return Decision("BLOCK", "SYS-2: the audit log cannot be written, so risky actions are stopped")
     decision = explain.adjust_for_trust(call, state, rules.evaluate(call, policy, state))
+    decision = rules.injection_escalation(call, policy, state, decision)
     explain.note_signals(state, decision.reason)  # lowers trust for the calls that follow, not this one
     if call.action == "write":
         state.note_written(call.tool, call.args)

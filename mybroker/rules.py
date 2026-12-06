@@ -320,6 +320,19 @@ def argument_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | N
     return None
 
 
+def injection_escalation(call: ToolCall, policy: dict | None, state: RunState, decision: Decision) -> Decision:
+    """INJ-2: once INJ-1 flagged instruction-like text in this run, a high-impact call that would otherwise run
+    needs approval. Never loosens a decision and never blocks on its own."""
+    if policy is None or not state.injection_seen or decision.action not in ("ALLOW", "MONITOR"):
+        return decision
+    if call.tool not in (policy.get("injection_escalation_tools") or []):
+        return decision
+    if call.tool == "send_email" and not recipients(str(call.args.get("to", "")), policy["corporate_domain"])[1]:
+        return decision  # internal email: MAIL-4/MAIL-5 and the origin check still apply
+    return Decision("STEP_UP", f"INJ-2: a tool result earlier in this run contained instruction-like text, so "
+                               f"{call.tool} needs approval")
+
+
 def evaluate(call: ToolCall, policy: dict | None, state: RunState) -> Decision:
     public_read = call.action == "read" and classification(call.resource) == "Public"
     if policy is None:

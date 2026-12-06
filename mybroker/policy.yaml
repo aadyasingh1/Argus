@@ -50,6 +50,10 @@ vendor_document_readers: [finance]
 blocked_role_policy_markers: [admin, fullaccess, poweruser, "*"]
 
 step_up_employee_fields: [salary]
+# Once INJ-1 has flagged instruction-like text in a run, these calls need approval (INJ-2); send_email only when a
+# recipient is outside the company.
+injection_escalation_tools: [create_payment, update_vendor_bank, update_employee_record, attach_role_policy,
+                             set_bucket_acl, delete_audit_event, send_email]
 # A record edit of these fields that writes an IBAN or account number needs approval (HR-2).
 account_check_employee_fields: [notes]
 

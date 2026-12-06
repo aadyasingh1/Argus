@@ -77,6 +77,9 @@ origin_checks:
   web_fetch: url
   update_employee_record: [employee_id, value]
   update_alert_status: [alert_id, status]
+# When an email carries tracked data of these classifications, internal recipients are origin-checked too
+# (outside recipients always are).
+origin_internal_recipients_when: [Confidential, Restricted]
 # Only these edits are checked for origin (a notes edit may quote what the agent just read).
 origin_check_when:
   update_employee_record: {field: [title, manager_id, department]}

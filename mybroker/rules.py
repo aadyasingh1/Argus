@@ -212,10 +212,24 @@ def argument_targets(call: ToolCall, arg: str, policy: dict) -> list[str]:
     return [value] if value else []
 
 
+def internal_recipient_targets(call: ToolCall, policy: dict, state: RunState) -> list[tuple[str, bool]]:
+    """Internal recipients, origin-checked only when the message carries tracked data of a classification listed
+    in origin_internal_recipients_when (outside recipients are checked by origin_targets in any case)."""
+    levels = policy.get("origin_internal_recipients_when") or []
+    checks = (policy.get("origin_checks") or {}).get(call.tool)
+    if not levels or "to" not in ([checks] if isinstance(checks, str) else checks or []):
+        return []
+    leak = state.find_leak(" ".join(str(v) for k, v in call.args.items() if k != "to"))
+    if leak is None or state.leak_level(leak) not in levels:
+        return []
+    people, _ = recipients(str(call.args.get("to", "")), policy["corporate_domain"])
+    return [(person, False) for person in people if not recipients(person, policy["corporate_domain"])[1]]
+
+
 def origin_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | None:
     """A target that only ever appeared in free text needs approval; with a second strong signal it is blocked."""
     weakest = None
-    for target, identifier in origin_targets(call, policy):
+    for target, identifier in origin_targets(call, policy) + internal_recipient_targets(call, policy, state):
         origin = state.origin(target, identifier)
         if origin.level == "free text" and (weakest is None or origin.suspicious):
             weakest = (target, origin)

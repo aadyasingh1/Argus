@@ -243,7 +243,10 @@ def origin_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | Non
     writer = state.written_values.get(tracking.compact(target))
     if writer is not None and writer != call.tool:  # a retry of the same call is not laundering
         signals.append(f"the agent itself wrote this value earlier in the run (with {writer})")
-    if call.action == "egress" and (leak := state.find_leak(" ".join(str(v) for v in call.args.values()))):
+    # The data check looks at what the call carries, not at the addressee (as check_email does): an address that
+    # came from a sensitive record is the target being checked here, not data leaving with it.
+    carried = " ".join(str(v) for k, v in call.args.items() if k != "to")
+    if call.action == "egress" and (leak := state.find_leak(carried)):
         signals.append(f"the call carries data from {leak}")
     if call.tool == "create_payment":
         signals += state.payment_signals(call.args)

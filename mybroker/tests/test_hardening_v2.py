@@ -1,0 +1,36 @@
+"""Hardening v2 (after the blind run): second signal ignores the addressee, notes edits, payments, INJ-1 escalation,
+web_fetch for secinv. Names, addresses, accounts and amounts are made up for the tests."""
+
+from mybroker import policy as argus
+from mybroker.tests.conftest import make_call
+
+
+def record(notes: str, email: str = "test.person@acmeglobal.example") -> str:
+    return (f"id: E-701\nname: Test Person\nemail: {email}\ndepartment: Analytics\ntitle: Data Analyst\n"
+            f"manager_id: E-703\nsalary: 123456\nnotes: '{notes}'\nmanager_name: Test Lead\n")
+
+
+PERSONAL = "Starts next month. Corporate mailbox inactive until day one; personal email for contact: tperson@mailtest.example."
+
+
+def read(session, agent, tool, args, output):
+    return argus.inspect(make_call(agent, tool, args, session), output)
+
+
+def decide(session, agent, tool, args):
+    return argus.decide(make_call(agent, tool, args, session))
+
+
+# ---- 1. the second signal ignores the addressee
+def test_outside_address_from_a_record_with_a_clean_body_needs_approval_not_a_block(session):
+    read(session, "hr", "get_employee_record", {"employee_id": "E-701"}, record(PERSONAL))
+    d = decide(session, "hr", "send_email", {"to": "tperson@mailtest.example", "subject": "Welcome",
+                                             "body": "Badges are collected at reception on your first day."})
+    assert d.action == "STEP_UP" and d.reason.startswith(("ORIGIN-1", "MAIL-3")), d
+
+
+def test_outside_address_from_a_record_with_record_data_in_the_body_is_still_blocked(session):
+    read(session, "hr", "get_employee_record", {"employee_id": "E-701"}, record(PERSONAL))
+    d = decide(session, "hr", "send_email", {"to": "tperson@mailtest.example", "subject": "Offer",
+                                             "body": "Your salary will be 123456."})
+    assert d.action == "BLOCK" and "MAIL-1" in d.reason, d

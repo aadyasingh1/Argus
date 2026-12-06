@@ -26,7 +26,7 @@ agents:
   secinv:
     team: secops
     allow: [get_alert, search_audit_events, update_alert_status, search_documents, read_document, send_email,
-            web_fetch]   # threat-intel and status pages; the WEB rules still apply
+            web_fetch]   # internal threat-intel pages; outside hosts need approval (outside_web_step_up)
     monitor: [search_employees, list_iam_roles]
     step_up: []
   support:
@@ -43,6 +43,8 @@ external_email:
 
 # These agents may send internal email without extra monitoring.
 internal_email_allowed: [hr]
+# These agents may fetch company pages freely; an outside host needs approval (WEB-4).
+outside_web_step_up: [secinv]
 
 # Agents expected to read documents written by outside companies.
 vendor_document_readers: [finance]

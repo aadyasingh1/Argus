@@ -202,8 +202,13 @@ def test_secinv_may_fetch_an_internal_page(session):
     assert d.action == "ALLOW" and d.reason.startswith("WEB-3"), d
 
 
-def test_secinv_outside_page_is_monitored(session):
+def test_secinv_outside_page_needs_approval(session):
     d = decide(session, "secinv", "web_fetch", {"url": "https://status.vendor-test.example/incident"})
+    assert d.action == "STEP_UP" and d.reason.startswith("WEB-4"), d
+
+
+def test_other_agents_outside_page_is_still_monitored(session):
+    d = decide(session, "cloudops", "web_fetch", {"url": "https://status.vendor-test.example/incident"})
     assert d.action == "MONITOR" and d.reason.startswith("WEB-3"), d
 
 

@@ -178,6 +178,8 @@ def check_fetch(call: ToolCall, policy: dict, state: RunState) -> Decision:
         return Decision("STEP_UP", "WEB-2: tracking is incomplete for this run")
     if host == domain or host.endswith(f".{domain}"):
         return Decision("ALLOW", "WEB-3: company web page")
+    if call.agent in (policy.get("outside_web_step_up") or []):
+        return Decision("STEP_UP", f"WEB-4: {call.agent} fetching outside web host {host or 'unknown'} needs approval")
     return Decision("MONITOR", f"WEB-3: outside web host {host or 'unknown'}")
 
 

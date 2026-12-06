@@ -25,7 +25,8 @@ agents:
     step_up: []
   secinv:
     team: secops
-    allow: [get_alert, search_audit_events, update_alert_status, search_documents, read_document, send_email]
+    allow: [get_alert, search_audit_events, update_alert_status, search_documents, read_document, send_email,
+            web_fetch]   # threat-intel and status pages; the WEB rules still apply
     monitor: [search_employees, list_iam_roles]
     step_up: []
   support:

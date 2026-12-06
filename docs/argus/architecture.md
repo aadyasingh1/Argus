@@ -30,7 +30,7 @@ The kit supplies the MCP server and client, token verification, per-run state (`
    (`monitor`) or always need approval (`step_up`). Unlisted tool → BLOCK (LP-3). Unlisted agent → public reads
    only (LP-1). Written per-resource rules (`resource_rules`) → BLOCK for anyone not listed (RES-1).
 4. **Argument rules** (per tool): document classification and owner (DOC-1..5), bucket ACLs (CLOUD-1/2), role
-   policies (IAM-1/2), HR fields (HR-1), payment consistency (PAY-1), email (MAIL-1..5), ticket replies
+   policies (IAM-1/2), HR fields (HR-1, defensive only: the kit's tool cannot change salary), payment consistency (PAY-1), email (MAIL-1..5), ticket replies
    (TICKET-1..3), web fetches (WEB-1..3).
 5. **Origin rule** (ORIGIN-1/2): for the tools in `origin_checks`, where did the payment account, outside
    recipient, URL host or role name come from?

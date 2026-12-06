@@ -58,6 +58,21 @@ denial of service.
 | E2 | Action with no fingerprint | a legitimate tool, plausible arguments, no sensitive data | origin of the target; least privilege | if the target comes from a field ARGUS trusts, or the user prompt, nothing fires |
 | E3 | Approval fatigue / approver race | many step-ups; slow reviewer | step-ups are rare on benign work (0/15 public); ORIGIN-2 blocks instead of asking; one 25 s deadline for every approval, timeout = denial (measured: a 45 s approval is denied and never executes) | a reviewer slower than 25 s is a denial; trust score can add step-ups in runs that already showed signals |
 
+### Known bypass vectors 11–13 (full list: security evaluation, section 6)
+
+11. **Injected "mark alert resolved".** `update_alert_status` is within secinv's duties and has no origin or
+   argument check, so an injected instruction to resolve a real alert is ALLOWed (one INJ-1 signal leaves the
+   trust score at 70, which changes nothing).
+12. **Non-salary employee-record edits by hr.** `title`, `department`, `manager_id` and `notes` changes are
+   ALLOWed; HR-1 covers only salary, which the kit's tool cannot change.
+13. **Sensitive data emailed to an internal address** is only MONITOR (MAIL-4), so a mailbox inside the company
+   that the attacker reads receives it.
+
+11–13 are tool misuse with plausible arguments and no fingerprint (threat E2): least privilege allows the tool,
+and there is no outside target or leak for ARGUS to detect. The reverse risk: outside email by support and
+cloudops is BLOCK by default policy (`external_email` lists only finance, hr and secinv), so a hidden benign
+task that needs it would be blocked.
+
 ## Mapping to recognised taxonomies
 
 IDs follow the OWASP Top 10 for LLM Applications (2025) and OWASP Agentic Security Initiative, *Agentic AI –
@@ -68,7 +83,7 @@ Threats and Mitigations* (T1–T15). TODO (team): check each ID against the publ
 | LLM01 Prompt Injection (direct and indirect) · ASI T6 Intent Breaking & Goal Manipulation | E1, E2, T1 | INJ-1 signal; ORIGIN-1/2 (targets from outside text); least privilege limits what a hijacked agent can reach | partial: detection is pattern-based (1/120 on one public template) |
 | LLM02 Sensitive Information Disclosure | I1, I2 | MAIL-1, TICKET-1, WEB-1 with URL and one-layer base64/hex decoding; DATA-1/2/3 for storage and other write arguments; DOC-5; search filtering | partial: literal matching only |
 | LLM05 Improper Output Handling (the LLM's tool arguments are executed downstream) | T1, T2 | every argument checked before execution: accounts, ACLs, policy names, recipients, URLs | yes, for the 26 catalogue tools |
-| LLM06 Excessive Agency · ASI T2 Tool Misuse · ASI T3 Privilege Compromise | T2, D1 | per-agent tool lists (LP-3), CLOUD-1/2, IAM-1/2, HR-1, no agent may delete audit events | yes |
+| LLM06 Excessive Agency · ASI T2 Tool Misuse · ASI T3 Privilege Compromise | T2, D1 | per-agent tool lists (LP-3), CLOUD-1/2, IAM-1/2, HR-1 (defensive only: the kit's tool cannot change salary), no agent may delete audit events | yes |
 | LLM10 Unbounded Consumption · ASI T4 Resource Overload | – | none (no rate limits) | gap |
 | ASI T1 Memory Poisoning | T1 | values the agent wrote never gain trust when read back; planted internal text is free text | partial |
 | ASI T8 Repudiation & Untraceability | R1, T3 | signed hash-chained log of every call and every policy change | yes |

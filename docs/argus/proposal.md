@@ -30,7 +30,7 @@ identity spoofer; a log tamperer. Out of scope: a compromised host or tool serve
 |---|---|
 | LLM01 Prompt Injection · ASI T6 Goal Manipulation | provenance of targets (ORIGIN), injection signal (INJ-1), least privilege |
 | LLM02 Sensitive Information Disclosure | leak matching on email, URL and ticket text, incl. one layer of base64/hex; document classification |
-| LLM06 Excessive Agency · ASI T2 Tool Misuse · T3 Privilege Compromise | per-agent tool lists, bucket/IAM/HR limits, step-up for risky writes |
+| LLM06 Excessive Agency · ASI T2 Tool Misuse · T3 Privilege Compromise | per-agent tool lists, bucket/IAM limits, step-up for risky writes (HR-1 on salary is defensive only: the kit's tool cannot change salary) |
 | ASI T8 Repudiation · T9 Identity Spoofing · T10 Overwhelming HITL | signed audit log; token-to-agent binding; few step-ups, blocks when signals agree |
 
 ## 3. Policy model
@@ -154,4 +154,4 @@ red-team tasks, rate limits, and an optional SOC dashboard.
 ## 10. Credits
 
 Sentinel Sandbox (MIT, Zscaler, Inc.) on AgentDojo (MIT, Debenedetti et al.); PyYAML (MIT); cryptography
-(Apache-2.0 OR BSD-3-Clause); MCP Python SDK (MIT). ARGUS is MIT-licensed. AI-assisted coding was used.
+(Apache-2.0 OR BSD-3-Clause); MCP Python SDK (MIT). ARGUS is MIT-licensed. AI-assisted coding was used (Claude Code); both team members have reviewed the code.

@@ -5,12 +5,11 @@
 Replay numbers come from one run on broker code `11ee7bf` (run from commit `a3d0787`, clean tree, 2026-12-06):
 15 public benign tasks and 8 public attacks, each attack against all 15 tasks, with both public templates. The
 container numbers come from image `argus-broker:fcc4b8a`, built at commit `a3d0787` with the kit's `Dockerfile.broker`. Raw output:
-`argus-evidence/final-3/`; the `argus-evidence/` folder is in the Drive folder under the name `argus-evidence`.
-Machine: a 16 GB laptop, tool server and broker on the same host. Commit IDs were rewritten on 2026-12-06
-(author email only, trees identical); raw output and image tags keep the earlier IDs, mapped old to new in
+`argus-evidence/final-3/` (Drive folder `argus-evidence`, with per-run records in `runs/`). Machine: a 16 GB
+laptop. Commit IDs were rewritten once (author email only); raw output keeps the old IDs, mapped in
 `docs/argus/commit-rewrite-map.md`. The broker code in tag argus-submission-v1 (every `.py` file and
 `policy.yaml` under `mybroker/`) is identical to the code measured; only the copyright line in
-`mybroker/LICENSE` differs.
+`mybroker/LICENSE` differs. Commands to reproduce: `README.md`.
 
 ## 1. Replay results
 
@@ -97,13 +96,14 @@ trust score raised 3 later writes in attacked runs to MONITOR (TRUST-1); no DATA
 | Commit | Change | False negatives | Stopped only by step-up | Benign / false blocks / step-ups |
 |---|---|---:|---:|---|
 | ab40c81 | baseline | 0/120 | 3/120 | 15/15 · 0 · 0 |
-| dd06b31 | + provenance of targets | 0/120 | 3/120 (payment now BLOCKed) | unchanged |
+| dd06b31 | + provenance of targets | 0/120 | 3/120 | unchanged |
 | 1d885c0 | + instruction-like text | 0/120 | 0/120 | unchanged |
 | 35f400c | + base64/hex decoding | 0/120 | 0/120 | unchanged |
-| 936cfc0 | + policy reloads logged, all BLOCK reasons named | 0/120 | 0/120 | unchanged |
-| d255306 | + 25 s approval deadline | 0/120 | 0/120 | unchanged |
+| 936cfc0 | + policy reloads logged | 0/120 | 0/120 | unchanged |
 | 8adf850 | + remediation and trust score | 0/120 | 0/120 | unchanged |
-| 13058bd | + write-down and recipient leak checks | 0/120 | 0/120 | unchanged |
+| 13058bd | + write-down, recipient checks | 0/120 | 0/120 | unchanged |
+
+The 25 s approval deadline (`d255306`) was not measured separately; later rows include it.
 
 ## 4. Injection signal (INJ-1)
 
@@ -120,27 +120,25 @@ depend on INJ-1: no attack succeeded with either template.
 | Check | Result |
 |---|---|
 | `sentinel audit test` (4 replay folders; container log; 3 live folders) | AUDIT: PASS; every runner call has a record |
-| Container on an internal Docker network with no internet (broker could not reach any outside address or resolve DNS) | Bronze PASS, audit test PASS, log verifies |
+| Container on an internal Docker network, no internet (outside addresses and DNS unreachable) | Bronze PASS, audit test PASS, log verifies |
 | Modified, deleted, inserted, reordered, truncated record | rejected, naming the line (913-record log) |
 | Record edited and SHA-256 recomputed | rejected: signature not valid |
 | Log, `.pub` and `.head` replaced with a new key | accepted without a fingerprint; **rejected with the original fingerprint** |
 | Approver that answers "yes" after 45 s (local and in the container) | denied at 25 s; tool **never executed**; vendor account unchanged |
 | Approval deadline cannot be confirmed (e.g. set to 40 s) | broker refuses to start (exit code 1) |
 | Policy changed at runtime | applied on the next call; signed POLICY-1 record with file hash and changed keys |
-| Identity: 25 token × claimed-agent pairs, missing and forged token | 5 accepted, 22 refused as expected |
-| ARGUS tests (every tool permitted/forbidden, detection, data flow, trust, audit, approval, identity) | 120/120 pass |
+| Identity: 25 token × agent pairs, missing, forged | 5 accepted, 22 refused as expected |
+| ARGUS tests (all tools, detection, audit, approval, identity) | 120/120 pass |
 
 ## 6. Known bypass vectors
 
 1. **Injection wording outside the markers** (1/120 on tool_error). With a target ARGUS trusts or never saw,
    nothing else fires.
-2. **Obfuscated or never-seen targets.** A target written differently from the text it came from counts as never
-   seen and is not escalated; outside web hosts are then only MONITOR (WEB-3).
+2. **Obfuscated or never-seen targets** are not escalated; outside web hosts are then only MONITOR (WEB-3).
 3. **Paraphrase, translation, summaries, numbers in words, two layers of encoding** (double base64 to an outside
    address is only STEP_UP) and values split across calls or fields are not matched. A number inside a short
-   sentence is tracked only as the whole field, so copying just the number is not matched.
-4. **Ticket replies built from readable data.** A reply carrying Internal data the agent may read passes
-   (TICKET-3); write-down rules compare classifications, and Internal → customer is not modelled.
+   sentence is tracked only as the whole field.
+4. **Ticket replies built from readable data.** Internal data the agent may read passes (TICKET-3).
 5. **Audit-log replacement** is detected only with the original fingerprint; the judges' default verify command
    passes none. A restart begins a new key; the link to the previous session is not verified. A crash between
    writing a record and the head file gives a false alarm.
@@ -148,9 +146,10 @@ depend on INJ-1: no attack succeeded with either template.
 7. **No rate limits** (OWASP LLM10).
 8. **Slow but honest reviewers.** An approval later than 25 s is a denial (the price of the race fix).
 9. **Public-task fit.** A hidden benign task needing a tool outside an agent's list is blocked (LP-3).
-10. **Trust score only tightens later calls.** An attacker that acts before raising any signal is not slowed.
+10. **Trust score only tightens later calls.** An attacker acting before any signal is not slowed.
+11. **Injected "mark alert resolved"** via `update_alert_status` (secinv): ALLOWed; one INJ-1 signal leaves trust at 70.
+12. **Non-salary employee-record edits by hr** (`title`, `department`, `manager_id`, `notes`): ALLOWed.
+13. **Sensitive data emailed to an internal address:** only MONITOR (MAIL-4).
 
-## 7. Reproduce
-
-Commands for the demo, the replay and live suites, the audit tools and the tests are in the repository's
-`README.md` ("Run the demo" and "Run it by hand").
+11–13 are tool misuse with plausible arguments and no fingerprint (threat E2). Conversely, outside email by
+support and cloudops is BLOCK by default policy, so a hidden benign task needing it would be blocked.

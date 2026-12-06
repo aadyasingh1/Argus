@@ -8,7 +8,8 @@ and a plain-language reason, and **records** it in a hash-chained, Ed25519-signe
 It is built on the organisers' [Sentinel Sandbox](docs/sentinel-sandbox-README.md) starter kit. The kit (`src/`,
 `tests/`, `Dockerfile.broker`, the catalogue and the sandbox data) is unchanged; our code is in [`mybroker/`](mybroker/).
 
-Team: TODO (names, institute, contact). Repository URL: https://github.com/aadyasingh1/Argus. Demo video: TODO.
+Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository URL:
+https://github.com/aadyasingh1/Argus · Drive folder: pending · Demo video: pending.
 
 ## Run the demo (one command)
 
@@ -50,8 +51,9 @@ uv run sentinel audit test audit/audit.jsonl --verify "uv run python -m mybroker
 All four decisions with their explanations, on real calls through a running ARGUS:
 `uv run python scripts/four_outcomes.py`.
 
-Tests: `uv run pytest mybroker/tests` (120 tests; the 27 identity tests need a running broker and are skipped
-otherwise). The kit's own tests: `uv run pytest tests`. Per-change gate: `scripts/gate.sh <label>`.
+Tests: `uv run pytest mybroker/tests` (120 tests). The 27 identity tests are skipped unless a broker is running;
+start the tool server and ARGUS as in "Run it by hand" (`scripts/demo.sh` stops them when it finishes) and run
+pytest again for all 120. The kit's own tests: `uv run pytest tests`. Per-change gate: `scripts/gate.sh <label>`.
 
 ## How ARGUS decides
 

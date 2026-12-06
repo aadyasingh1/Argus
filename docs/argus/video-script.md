@@ -43,6 +43,6 @@ uv run python -m mybroker.audit verify /tmp/argus-tamper/audit.jsonl
 ```
 
 Expected output: the demo ends with `BRONZE: PASS` and `AUDIT: PASS`; `four_outcomes.py` prints one ALLOW, MONITOR,
-STEP_UP and BLOCK with reasons (recorded run: `argus-evidence/final-2/four-outcomes.txt`); after the policy edit,
+STEP_UP and BLOCK with reasons (recorded run: `argus-evidence/final-3/four-outcomes.txt`); after the policy edit,
 `view` lists a `POLICY-1: policy.yaml reloaded` record; the tamper check prints `AUDIT LOG FAILED: line N: …` and
 exits with status 1.

@@ -80,9 +80,9 @@ origin_checks:
 # When an email carries tracked data of these classifications, internal recipients are origin-checked too
 # (outside recipients always are).
 origin_internal_recipients_when: [Confidential, Restricted]
-# Only these edits are checked for origin (a notes edit may quote what the agent just read).
+# Only these edits are checked for origin. A note copied only from text someone outside wrote needs approval.
 origin_check_when:
-  update_employee_record: {field: [title, manager_id, department]}
+  update_employee_record: {field: [title, manager_id, department, notes]}
 # Arguments holding short identifiers (E-130, AL-77): looked up as whole words even below the minimum length.
 origin_identifiers:
   update_employee_record: [employee_id, value]

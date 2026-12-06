@@ -9,3 +9,4 @@ runs/
 *.log
 dist/
 audit/
+.DS_Store

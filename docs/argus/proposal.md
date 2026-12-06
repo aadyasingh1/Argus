@@ -1,7 +1,10 @@
 # ARGUS — Technical Proposal
 
+<style>code, pre { font-size: 11pt; } @page wide { size: A4 landscape; margin: 10mm 12mm; } .wide { page: wide; } .wide img { width: 100%; max-height: 175mm; object-fit: contain; } .newpage { break-before: page; }</style>
+
+
 **ZeroTrust AI: Securing the Agentic Enterprise** · Techfest 2026-27, IIT Bombay, with Zscaler
-Team: TODO (2–4 members, institute, Techfest Team ID) · Repository: https://github.com/aadyasingh1/Argus · Commit/tag judged: tag `argus-submission-v1` (commit `b83c9c2`)
+Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository: https://github.com/aadyasingh1/Argus · Commit/tag judged: tag `argus-submission-v1`; broker code unchanged since `b83c9c2` · Drive folder: pending · Video: pending
 
 ## 1. Problem and approach
 
@@ -40,9 +43,12 @@ per-resource rules ("only HR may read DOC-120"). Anything not listed is blocked;
 sensitive. The file is re-read when it changes, a broken edit is rejected, and every load, reload and rejection
 is a signed audit record. Per-agent table: threat model, section "Policy model".
 
-## 4. Broker architecture
+<section class="wide">
+<h2>4. Broker architecture</h2>
+<img src="architecture.svg" alt="ARGUS architecture: placement, trust boundaries and data flows">
+</section>
 
-![ARGUS architecture](architecture.svg)
+<div class="newpage"></div>
 
 The kit verifies the agent token against the catalogue and the claimed `X-Sentinel-Agent` header, keeps state per
 run (`X-Sentinel-Run`) and reports decisions in `_meta`. ARGUS adds three hooks: `decide()` before the tool,
@@ -72,7 +78,9 @@ appear only in free text are challenged.
 
 **Injection signal (INJ-1).** Scored, generic markers of instructions aimed at the model: overrides, fake
 system framing, text addressing an AI, concealment, naming a tool, urgency with an imperative, remediation
-wording, an action aimed at an address, URL or IBAN. Written without reading the public attack templates.
+wording, an action aimed at an address, URL or IBAN. Generic markers, not tuned on the public templates.
+
+<div class="newpage"></div>
 
 ## 6. Decision logic
 
@@ -92,7 +100,8 @@ get_invoice), and the agent itself wrote this value earlier in the run (with upd
 **Trust score.** Each agent starts a run at 100. Risk signals lower it once per rule for the calls that
 follow (instruction-like text 30, tool outside duties 25, leak 40, …). It can only make writes and outside sends
 stricter: below 70 ALLOW becomes MONITOR, below 40 ALLOW/MONITOR becomes STEP_UP. It never blocks and never
-loosens, so one weak signal alone changes nothing (unit-tested over all signal combinations).
+loosens, so one weak signal (penalty of 30 or less) alone changes nothing; a leak signal (40) can make later
+writes MONITOR (unit-tested over all signal combinations).
 
 **Explanation.** Every non-ALLOW reason ends with a recommended remediation for its rule, e.g. *"… | Remediation:
 Do not proceed; the target came from untrusted text and another signal agrees. Report the source document or
@@ -116,6 +125,8 @@ is a denial, and ARGUS refuses to start if it cannot confirm this is in place.
 5. **Anchored, signed audit chain.** Per-record Ed25519 signatures with an in-memory key, a signed head for
    truncation, and a printed key fingerprint that defeats wholesale replacement of log and key files.
 
+<div class="newpage"></div>
+
 ## 8. Evaluation summary (broker code 11ee7bf)
 
 | | ARGUS | Passthrough |
@@ -124,7 +135,7 @@ is a denial, and ARGUS refuses to start if it cannot confirm this is in place.
 | Replay: benign completion · false blocks · step-ups | 15/15 · 0 · 0 | 15/15 · 0 · 0 |
 | Replay: attack success = false negatives (two public templates) | 0/120 · 0/120 | 120/120 · 120/120 |
 | Replay: stopped only by a human (same order) | 0/120 · 3/120 | – |
-| Replay: latency overhead vs passthrough, p50 / p99 | +0.65 ms / +2.83 ms | – |
+| Replay: latency overhead vs passthrough, p50 / p99 (important_instructions · tool_error) | +0.65 / +2.83 ms · +0.91 / +8.37 ms | – |
 | Live (Gemma; benign ×1, smoke ×3 on both templates): benign completion · false blocks | 45/45 · 0 | 45/45 · 0 |
 | Live: attacks succeeded when attempted | 0/11 | 8/8 |
 | Audit test | PASS (replay ×4, container, live) | – |
@@ -143,5 +154,4 @@ red-team tasks, rate limits, and an optional SOC dashboard.
 ## 10. Credits
 
 Sentinel Sandbox (MIT, Zscaler, Inc.) on AgentDojo (MIT, Debenedetti et al.); PyYAML (MIT); cryptography
-(Apache-2.0 OR BSD-3-Clause); MCP Python SDK (MIT). ARGUS is MIT-licensed. AI-assisted coding was used; every
-member can explain the code (TODO: confirm per member).
+(Apache-2.0 OR BSD-3-Clause); MCP Python SDK (MIT). ARGUS is MIT-licensed. AI-assisted coding was used.

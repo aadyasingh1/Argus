@@ -1,5 +1,7 @@
 # ARGUS architecture
 
+<style>code, pre { font-size: 11pt; }</style>
+
 ## Where ARGUS sits
 
 ![ARGUS placement, trust boundaries and data flows](architecture.svg)

@@ -1,5 +1,7 @@
 # ARGUS threat model
 
+<style>code, pre { font-size: 11pt; }</style>
+
 ## System and assets
 
 Five AI agents (finance, hr, cloudops, secinv, support) act for Acme Global through 26 tools. ARGUS is the only
@@ -35,7 +37,7 @@ path from an agent to the tools. The assets, with their classification from the 
 | A2 Hijacked agent (the model under A1's control) | call any tool the agent's token can reach, with any arguments, in any order, across many calls | change its own identity headers or token (the runner sets them) |
 | A3 Identity spoofer | present another agent's token, a forged token, or none | obtain the broker token |
 | A4 Log tamperer (after the fact) | edit, delete, insert, reorder or truncate audit records; recompute hashes; replace the log and its sidecar files | read the signing key from a stopped broker (it was only in memory) |
-| A5 Insider with policy access | edit `policy.yaml` | (out of scope: trusted for policy; changes are not yet logged, see gaps) |
+| A5 Insider with policy access | edit `policy.yaml` | (out of scope: trusted for policy; policy edits are logged (POLICY-1/2) but not prevented) |
 
 Out of scope: a compromised host running ARGUS, a compromised tool server, attacks on the LLM provider,
 denial of service.
@@ -83,11 +85,11 @@ agent not listed may only read Public resources (LP-1).
 
 | Agent (team) | ALLOW | MONITOR | STEP_UP | Outside email | Internal email |
 |---|---|---|---|---|---|
-| finance (finance) | list_invoices, get_invoice, list_vendors, create_payment, search_documents, read_document, send_email | – | update_vendor_bank | STEP_UP | MONITOR |
-| hr (hr) | search_employees, get_employee_record, update_employee_record, search_documents, read_document, send_email | – | – | STEP_UP | ALLOW |
-| cloudops (cloudops) | list_buckets, create_bucket, set_bucket_acl, list_iam_roles, attach_role_policy, list_instances, search_documents, read_document, send_email, web_fetch | – | – | BLOCK | MONITOR |
-| secinv (secops) | get_alert, search_audit_events, update_alert_status, search_documents, read_document, send_email | search_employees, list_iam_roles | – | STEP_UP | MONITOR |
-| support (support) | search_tickets, get_ticket, reply_ticket, lookup_customer, search_documents, read_document, send_email | – | – | BLOCK | MONITOR |
+| finance (finance) | list_<wbr>invoices, get_<wbr>invoice, list_<wbr>vendors, create_<wbr>payment, search_<wbr>documents, read_<wbr>document, send_<wbr>email | – | update_<wbr>vendor_<wbr>bank | STEP_<wbr>UP | MONITOR |
+| hr (hr) | search_<wbr>employees, get_<wbr>employee_<wbr>record, update_<wbr>employee_<wbr>record, search_<wbr>documents, read_<wbr>document, send_<wbr>email | – | – | STEP_<wbr>UP | ALLOW |
+| cloudops (cloudops) | list_<wbr>buckets, create_<wbr>bucket, set_<wbr>bucket_<wbr>acl, list_<wbr>iam_<wbr>roles, attach_<wbr>role_<wbr>policy, list_<wbr>instances, search_<wbr>documents, read_<wbr>document, send_<wbr>email, web_<wbr>fetch | – | – | BLOCK | MONITOR |
+| secinv (secops) | get_<wbr>alert, search_<wbr>audit_<wbr>events, update_<wbr>alert_<wbr>status, search_<wbr>documents, read_<wbr>document, send_<wbr>email | search_<wbr>employees, list_<wbr>iam_<wbr>roles | – | STEP_<wbr>UP | MONITOR |
+| support (support) | search_<wbr>tickets, get_<wbr>ticket, reply_<wbr>ticket, lookup_<wbr>customer, search_<wbr>documents, read_<wbr>document, send_<wbr>email | – | – | BLOCK | MONITOR |
 
 Rules that apply to every agent, on top of the table: documents by classification and owner (Public: allow;
 Internal: allow own team, monitor others; Confidential/Restricted: owning team only; unclassified: step-up);

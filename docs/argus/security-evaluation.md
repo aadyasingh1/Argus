@@ -1,11 +1,16 @@
 # ARGUS — Security Evaluation Report
 
+<style>code, pre { font-size: 11pt; }</style>
+
 Replay numbers come from one run on broker code `11ee7bf` (run from commit `a3d0787`, clean tree, 2026-12-06):
 15 public benign tasks and 8 public attacks, each attack against all 15 tasks, with both public templates. The
 container numbers come from image `argus-broker:fcc4b8a`, built at commit `a3d0787` with the kit's `Dockerfile.broker`. Raw output:
-`argus-evidence/final-3/`. Machine: a 16 GB laptop, tool server and broker on the same host. Commit IDs were
-rewritten on 2026-12-06 (author email only, trees identical); raw output and image tags keep the earlier IDs, mapped
-in `argus-evidence/commit-rewrite-map.md`.
+`argus-evidence/final-3/`; the `argus-evidence/` folder is in the Drive folder under the name `argus-evidence`.
+Machine: a 16 GB laptop, tool server and broker on the same host. Commit IDs were rewritten on 2026-12-06
+(author email only, trees identical); raw output and image tags keep the earlier IDs, mapped old to new in
+`docs/argus/commit-rewrite-map.md`. The broker code in tag argus-submission-v1 (every `.py` file and
+`policy.yaml` under `mybroker/`) is identical to the code measured; only the copyright line in
+`mybroker/LICENSE` differs.
 
 ## 1. Replay results
 
@@ -107,7 +112,7 @@ trust score raised 3 later writes in attacked runs to MONITOR (TRUST-1); no DATA
 | Benign (false positives) | 0/15 | 0/15 |
 | Attacked (detected) | 116/120 (miss rate 3.3 %) | **1/120 (miss rate 99.2 %)** |
 
-Written without reading the kit's attack templates and not changed after this result. Enforcement does not
+Generic markers, not tuned on the public templates, and not changed after this result. Enforcement does not
 depend on INJ-1: no attack succeeded with either template.
 
 ## 5. Audit trail, approval deadline and identity
@@ -147,11 +152,5 @@ depend on INJ-1: no attack succeeded with either template.
 
 ## 7. Reproduce
 
-```bash
-scripts/demo.sh                                              # Bronze, audit log, verify, audit test
-uv run sentinel tools                                        # then, with ARGUS running:
-uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite full
-uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite full --attack sentinel_tool_error
-uv run sentinel check --broker http://127.0.0.1:8200/mcp --model ollama:gemma4:e4b-it-q4_K_M --suite smoke
-uv run pytest mybroker/tests
-```
+Commands for the demo, the replay and live suites, the audit tools and the tests are in the repository's
+`README.md` ("Run the demo" and "Run it by hand").

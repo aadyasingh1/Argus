@@ -1,20 +1,26 @@
 # ARGUS — Supplementary Materials Index
 
+<style>code, pre { font-size: 11pt; }</style>
+
 Per the current problem statement this index must be a **single master PDF/Doc inside the Drive folder**
 (`docs/argus/submission-index.pdf` is generated from this file). Deadline: 8 December 2026. Submissions freeze at
 the Git commit SHA/tag and the Drive state at the deadline.
 
-Team: TODO (2–4 members) · Techfest Team ID: TODO · Drive folder (anyone with the link can view): TODO ·
-Repository (public, MIT): https://github.com/aadyasingh1/Argus · Commit SHA / tag judged: tag `argus-submission-v1` (commit `b83c9c2`)
+Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Drive folder (anyone with the link can view): pending ·
+Video: pending · Repository (public, MIT): https://github.com/aadyasingh1/Argus · Commit SHA / tag judged: tag `argus-submission-v1`; broker code unchanged since `b83c9c2`
+
+Evidence: the raw results folder `argus-evidence/` is in the Drive folder under the name `argus-evidence`. Commit
+IDs were rewritten once (author email only, file trees identical); `docs/argus/commit-rewrite-map.md` maps the
+old IDs in the raw evidence to the new ones.
 
 ## Round 1 deliverables (single Google Drive folder)
 
 | Deliverable | File / location | Status |
 |---|---|---|
-| Technical Proposal PDF (≤ 5 pages A4, ≥ 11 pt): threat model, policy model, architecture, detection, decision logic, novelty | `docs/argus/proposal.pdf` (from `proposal.md`) | done; team details TODO |
+| Technical Proposal PDF (≤ 5 pages A4, ≥ 11 pt): threat model, policy model, architecture, detection, decision logic, novelty | `docs/argus/proposal.pdf` (from `proposal.md`) | done |
 | Architecture diagram: placement, trust boundaries, data flows | `docs/argus/architecture.svg` (+ `architecture.md`) | done |
 | Public code repository, MIT/Apache-2.0, reproducible README, single-command demo, Dockerfile, audit verify command, commit SHA/tag | repository; `README.md`, `scripts/demo.sh`, `Dockerfile.broker`, `python -m mybroker.audit verify` | code done; container tested (Bronze, audit test PASS); pushed (`main` and tag `argus-submission-v1`); **public visibility: TODO (check repository settings)** |
-| Bronze Milestone proof: output ending in `BRONZE: PASS`, commit, audit-log evidence | `argus-evidence/final-3/argus-bronze.txt`, `commit.txt`, `audit.jsonl` (+ `.pub`, `.head`); container: `final-3/docker/` | done on broker code 11ee7bf; copy into Drive: TODO |
+| Bronze Milestone proof: output ending in `BRONZE: PASS`, commit, audit-log evidence | `argus-evidence/final-3/argus-bronze.txt`, `commit.txt`, `audit.jsonl` (+ `.pub`, `.head`); container: `final-3/docker/` | done on broker code 11ee7bf; in the Drive folder as `argus-evidence` (old commit IDs: `docs/argus/commit-rewrite-map.md`) |
 | Demonstration video, 5–7 minutes (team intro, live interception of injection and exfiltration, Bronze blocks, all four outcomes with explanations, tamper detection) | `docs/argus/video-script.md` | script done; **recording TODO** |
 | Security Evaluation Report (≤ 5 pages A4, ≥ 11 pt): false negative rate, false block rate, p50/p99 latency overhead, known bypasses | `docs/argus/security-evaluation.pdf` (from `.md`) | done: replay full suite and live smoke |
 | Supplementary materials index (this document) | `docs/argus/submission-index.pdf` | done |
@@ -49,8 +55,8 @@ Repository (public, MIT): https://github.com/aadyasingh1/Argus · Commit SHA / t
 
 | Rule | Status |
 |---|---|
-| Team of 2–4, registered with a Techfest Team ID | TODO |
-| Original work, MIT/Apache-2.0, public by the deadline, credits for libraries and AI-assisted coding | MIT in `mybroker/LICENSE` (holder: Aadya Singh); credits in proposal §10; pushed; **public visibility: TODO** |
+| Team of 2–4, registered with a Techfest Team ID | Aadya Singh, Ananya Sharma; Team ID TM-0C9B3364B3B |
+| Original work, MIT/Apache-2.0, public by the deadline, credits for libraries and AI-assisted coding | MIT in `mybroker/LICENSE` (holder: Aadya Singh, Ananya Sharma); credits in proposal §10; pushed; **public visibility: TODO** |
 | No real data, no external systems, no malware | sandbox data only; all tests local |
 | No admin interface; approver only for real step-ups | ARGUS never calls the admin API; approver only via the kit's STEP_UP path |
 | No hard-coded sandbox IDs or attack strings in detection | rules use catalogue classifications, tool schemas and generic patterns |

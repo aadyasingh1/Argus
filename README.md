@@ -8,7 +8,7 @@ and a plain-language reason, and **records** it in a hash-chained, Ed25519-signe
 It is built on the organisers' [Sentinel Sandbox](docs/sentinel-sandbox-README.md) starter kit. The kit (`src/`,
 `tests/`, `Dockerfile.broker`, the catalogue and the sandbox data) is unchanged; our code is in [`mybroker/`](mybroker/).
 
-Team: TODO (names, institute, contact). Repository URL: TODO. Demo video: TODO.
+Team: TODO (names, institute, contact). Repository URL: https://github.com/aadyasingh1/Argus. Demo video: TODO.
 
 ## Run the demo (one command)
 

@@ -5,7 +5,7 @@ Per the current problem statement this index must be a **single master PDF/Doc i
 the Git commit SHA/tag and the Drive state at the deadline.
 
 Team: TODO (2–4 members) · Techfest Team ID: TODO · Drive folder (anyone with the link can view): TODO ·
-Repository (public, MIT): TODO · Commit SHA / tag judged: TODO
+Repository (public, MIT): https://github.com/aadyasingh1/Argus · Commit SHA / tag judged: TODO
 
 ## Round 1 deliverables (single Google Drive folder)
 

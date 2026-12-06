@@ -66,6 +66,7 @@ authoritative_fields:
   lookup_customer: [email]
   list_iam_roles: [name]
   list_buckets: [name]
+  get_alert: [id, status]   # the alert's own key and status; its description stays free text
 
 # The argument whose origin is checked, per tool. "to" checks outside recipients only, "url" outside hosts only.
 origin_checks:
@@ -74,3 +75,12 @@ origin_checks:
   attach_role_policy: role_name
   send_email: to
   web_fetch: url
+  update_employee_record: [employee_id, value]
+  update_alert_status: [alert_id, status]
+# Only these edits are checked for origin (a notes edit may quote what the agent just read).
+origin_check_when:
+  update_employee_record: {field: [title, manager_id, department]}
+# Arguments holding short identifiers (E-130, AL-77): looked up as whole words even below the minimum length.
+origin_identifiers:
+  update_employee_record: [employee_id, value]
+  update_alert_status: [alert_id]

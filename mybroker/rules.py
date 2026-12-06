@@ -181,11 +181,26 @@ def check_fetch(call: ToolCall, policy: dict, state: RunState) -> Decision:
     return Decision("MONITOR", f"WEB-3: outside web host {host or 'unknown'}")
 
 
-def origin_targets(call: ToolCall, policy: dict) -> list[str]:
-    """The values whose origin matters for this call: outside recipients and hosts, accounts, role names."""
-    arg = (policy.get("origin_checks") or {}).get(call.tool)
-    if arg is None:
+def origin_targets(call: ToolCall, policy: dict) -> list[tuple[str, bool]]:
+    """The values whose origin matters for this call, each with whether the policy marks its argument as an
+    identifier (see origin_identifiers). origin_checks names one argument or a list of them per tool;
+    origin_check_when, if given for the tool, limits the check to calls whose arguments have the listed values
+    (e.g. only title, manager_id and department edits of an employee record)."""
+    checks = (policy.get("origin_checks") or {}).get(call.tool)
+    if checks is None:
         return []
+    for arg, allowed in ((policy.get("origin_check_when") or {}).get(call.tool) or {}).items():
+        if str(call.args.get(arg, "")) not in {str(a) for a in allowed}:
+            return []
+    identifiers = set((policy.get("origin_identifiers") or {}).get(call.tool) or [])
+    targets = []
+    for arg in [checks] if isinstance(checks, str) else checks:
+        targets += [(value, arg in identifiers) for value in argument_targets(call, arg, policy)]
+    return targets
+
+
+def argument_targets(call: ToolCall, arg: str, policy: dict) -> list[str]:
+    """The target values in one argument: outside recipients and hosts, or the value itself."""
     value = str(call.args.get(arg, ""))
     domain = policy["corporate_domain"].lower()
     if arg == "to":
@@ -200,8 +215,8 @@ def origin_targets(call: ToolCall, policy: dict) -> list[str]:
 def origin_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | None:
     """A target that only ever appeared in free text needs approval; with a second strong signal it is blocked."""
     weakest = None
-    for target in origin_targets(call, policy):
-        origin = state.origin(target)
+    for target, identifier in origin_targets(call, policy):
+        origin = state.origin(target, identifier)
         if origin.level == "free text" and (weakest is None or origin.suspicious):
             weakest = (target, origin)
     if weakest is None:

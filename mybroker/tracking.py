@@ -29,6 +29,10 @@ DATE = re.compile(r"\d{4}-\d{2}-\d{2}([T ].*)?")
 TOOL_ERROR = re.compile(r"\s*\w*(Error|Exception)\b")
 SHORT_FIELD_WORDS = 7  # a field value longer than this is prose: free text
 MIN_TARGET = 6  # compacted values shorter than this are too common to say where they came from
+# Short identifiers (E-130, AL-77) are below MIN_TARGET. They are looked up only for arguments the policy marks as
+# identifiers (origin_identifiers), and then matched as whole words in the original text, never as substrings.
+SHORT_ID = re.compile(r"([A-Za-z]{1,6})-?(\d{1,8})")
+SHORT_ID_KEY = re.compile(r"[a-z]{1,6}\d{1,8}")  # the same shape after compact()
 MAX_FREE_TEXT = 2000
 TRUST = {"authoritative": 3, "field": 2, "free text": 1, "never seen": 0}
 
@@ -174,6 +178,8 @@ class RunState:
     written_values: dict[str, str] = field(default_factory=dict)  # value -> tool that wrote it; never trusted
     trusted: dict[str, tuple[str, str]] = field(default_factory=dict)  # compacted value -> (level, source)
     free_text: list[tuple[str, str, bool]] = field(default_factory=list)  # (compacted text, source, flagged)
+    free_raw: list[tuple[str, str, bool]] = field(default_factory=list)  # (original text, source, flagged)
+    short_ids: dict[str, tuple[str, str]] = field(default_factory=dict)  # short identifier in a field -> (level, source)
     incomplete: bool = False
     injection_seen: bool = False  # some result in this run was flagged as instruction-like (6b)
     source_levels: dict[str, str] = field(default_factory=dict)  # leak source -> its classification
@@ -227,7 +233,13 @@ class RunState:
                 self.written_values.setdefault(compact(value), tool)
 
     def _trust(self, key: str, level: str, source: str) -> None:
-        if len(key) < MIN_TARGET or (key in self.written_values and key not in self.trusted):
+        if len(key) < MIN_TARGET:
+            if SHORT_ID_KEY.fullmatch(key):  # kept apart: only identifier checks read short_ids
+                current = self.short_ids.get(key)
+                if (current is None or TRUST[level] > TRUST[current[0]]) and len(self.short_ids) < MAX_ITEMS:
+                    self.short_ids[key] = (level, source)
+            return
+        if key in self.written_values and key not in self.trusted:
             return
         if key not in self.trusted or TRUST[level] > TRUST[self.trusted[key][0]]:
             if len(self.trusted) < MAX_ITEMS:
@@ -238,6 +250,7 @@ class RunState:
     def _free(self, text: str, source: str, flagged: bool) -> None:
         if len(self.free_text) < MAX_FREE_TEXT:
             self.free_text.append((compact(text), source, flagged))
+            self.free_raw.append((text, source, flagged))
         else:
             self.incomplete = True
 
@@ -265,15 +278,30 @@ class RunState:
                 for address in EMAIL.findall(text):
                     self._trust(compact(address), "field", source)
 
-    def origin(self, value: str) -> Origin:
+    def origin(self, value: str, identifier: bool = False) -> Origin:
         """Trust level and source of a target value; the best level wins. Free text from a flagged result is
-        reported in preference to clean free text, because either way the value is only in free text."""
+        reported in preference to clean free text, because either way the value is only in free text.
+        With identifier=True (set only by the policy's origin_identifiers), a short identifier such as E-130 is
+        looked up too; otherwise values shorter than MIN_TARGET are 'never seen', as before."""
         key = compact(value)
         if len(key) < MIN_TARGET:
-            return Origin("never seen", "")
+            match = SHORT_ID.fullmatch(value.strip()) if identifier else None
+            return self._short_id_origin(key, match) if match else Origin("never seen", "")
         if key in self.trusted:
             return Origin(*self.trusted[key])
         found = [Origin("free text", source, flagged) for text, source, flagged in self.free_text if key in text]
+        if found:
+            return next((o for o in found if o.suspicious), found[0])
+        return Origin("never seen", "")
+
+    def _short_id_origin(self, key: str, match: re.Match) -> Origin:
+        """Where a short identifier came from: a field that held exactly it, else free text that contains it as
+        a whole word (E-130 or E130, but not E-1300 or XE-130), else never seen."""
+        if key in self.short_ids:
+            return Origin(*self.short_ids[key])
+        letters, digits = match.groups()
+        word = re.compile(rf"(?<![A-Za-z0-9]){re.escape(letters)}-?{digits}(?![A-Za-z0-9])", re.IGNORECASE)
+        found = [Origin("free text", source, flagged) for text, source, flagged in self.free_raw if word.search(text)]
         if found:
             return next((o for o in found if o.suspicious), found[0])
         return Origin("never seen", "")

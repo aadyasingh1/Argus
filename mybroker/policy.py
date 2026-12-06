@@ -69,6 +69,7 @@ def inspect(call: ToolCall, output: str) -> Inspection:
             authoritative = ((policy or {}).get("authoritative_fields") or {}).get(call.tool, [])
             state.observe_origins(call, output, authoritative, rules.holds_outside_text(call), bool(markers),
                                   parsed)
+        state.note_payment(call, output)
         if call.tool == "search_documents" and policy is not None:
             output = _hide_forbidden_documents(call, output, policy)
     except Exception as error:  # noqa: BLE001  (if we could not read it, do not pass it on)

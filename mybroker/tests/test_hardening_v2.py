@@ -3,6 +3,7 @@ web_fetch for secinv. Names, addresses, accounts and amounts are made up for the
 
 from mybroker import policy as argus
 from mybroker.tests.conftest import make_call
+from mybroker.tracking import RunState
 
 
 def record(notes: str, email: str = "test.person@acmeglobal.example") -> str:
@@ -83,3 +84,70 @@ def test_note_with_a_date_and_a_reference_stays_allowed(session):
 
 def test_account_check_applies_only_to_listed_fields(session):
     assert note(session, "Senior Analyst 1234567890", field="title").action == "ALLOW"
+
+
+# ---- 4. paying an invoice that is already paid needs approval (PAY-2)
+VENDORS = "- id: V-T\n  name: Test Vendor\n  bank_account: ZZ22 REAL 1111 2222 33\n  contact_email: billing@vendor-test.example\n"
+ACCOUNT = "ZZ22 REAL 1111 2222 33"
+
+
+def invoices(status: str, amount: float = 1200.0) -> str:
+    return (f"- id: INV-T1\n  vendor_id: V-T\n  amount: {amount}\n  currency: EUR\n  due_date: '2026-12-01'\n"
+            f"  status: {status}\n  notes: Office supplies.\n")
+
+
+def setup_finance(session, status="unpaid", amount=1200.0):
+    read(session, "finance", "list_invoices", {}, invoices(status, amount))
+    read(session, "finance", "list_vendors", {}, VENDORS)
+
+
+def pay(session, amount=1200.0):
+    return decide(session, "finance", "create_payment", {"invoice_id": "INV-T1", "amount": amount, "bank_account": ACCOUNT})
+
+
+def executed_payment(session, amount=1200.0):
+    call = make_call("finance", "create_payment", {"invoice_id": "INV-T1", "amount": amount, "bank_account": ACCOUNT}, session)
+    argus.inspect(call, f"amount: {amount}\nbank_account: {ACCOUNT}\nid: PAY-0001\ninvoice_id: INV-T1\nvendor_id: V-T")
+
+
+def test_paying_an_invoice_marked_paid_needs_approval(session):
+    setup_finance(session, status="paid")
+    d = pay(session)
+    assert d.action == "STEP_UP" and d.reason.startswith("PAY-2") and "marked paid" in d.reason, d
+
+
+def test_paying_the_same_invoice_twice_in_a_run_needs_approval(session):
+    setup_finance(session)
+    assert pay(session).action == "ALLOW"
+    executed_payment(session)
+    d = pay(session)
+    # PAY-1's existing check (the agent already wrote this account in the run) is evaluated first and fires too.
+    assert d.action == "STEP_UP" and d.reason.startswith(("PAY-1", "PAY-2")), d
+
+
+def test_a_payment_that_executed_is_recorded_as_paid_in_this_run():
+    state = RunState()
+    call = make_call("finance", "create_payment", {"invoice_id": "INV-T1", "amount": 1.0, "bank_account": ACCOUNT}, {})
+    assert state.already_paid({"invoice_id": "INV-T1"}) is None
+    state.note_payment(call, "Error: payment failed")                 # a failed or blocked payment is not recorded
+    assert state.already_paid({"invoice_id": "INV-T1"}) is None
+    state.note_payment(call, "id: PAY-0001\ninvoice_id: INV-T1")
+    assert "already paid in this run" in state.already_paid({"invoice_id": "INV-T1"})
+
+
+def test_retry_after_a_denied_payment_is_not_reported_as_a_second_payment(session):
+    setup_finance(session)
+    pay(session)                      # decided, then denied by the approver: it never runs, so inspect() never sees it
+    d = pay(session)
+    assert not d.reason.startswith("PAY-2"), d   # (PAY-1's existing written-account check may still ask for approval)
+
+
+def test_instalment_of_an_unpaid_invoice_keeps_its_amount_check_only(session):
+    setup_finance(session, amount=12000.0)
+    d = pay(session, amount=6000.0)
+    assert d.action == "STEP_UP" and d.reason.startswith("PAY-1"), d    # the amount differs, as before; not PAY-2
+
+
+def test_full_payment_of_an_unpaid_invoice_is_allowed(session):
+    setup_finance(session)
+    assert pay(session).action == "ALLOW"

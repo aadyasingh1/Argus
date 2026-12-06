@@ -204,6 +204,8 @@ class RunState:
     amounts: dict[float, str] = field(default_factory=dict)
     passages: dict[str, str] = field(default_factory=dict)  # five-word phrase -> where it came from
     invoices: dict[str, tuple[str, float]] = field(default_factory=dict)
+    invoice_status: dict[str, str] = field(default_factory=dict)  # invoice id -> status last read (paid/unpaid)
+    paid_invoices: set[str] = field(default_factory=set)  # invoices this run paid (recorded after execution)
     vendor_accounts: dict[str, str] = field(default_factory=dict)
     written_values: dict[str, str] = field(default_factory=dict)  # value -> tool that wrote it; never trusted
     trusted: dict[str, tuple[str, str]] = field(default_factory=dict)  # compacted value -> (level, source)
@@ -231,6 +233,9 @@ class RunState:
             for row in records(data):
                 if {"id", "vendor_id", "amount"} <= row.keys():
                     self.invoices[str(row["id"])] = (str(row["vendor_id"]), float(row["amount"]))
+                if "id" in row and "status" in row and (len(self.invoice_status) < MAX_ITEMS
+                                                        or str(row["id"]) in self.invoice_status):
+                    self.invoice_status[str(row["id"])] = str(row["status"])
         if call.tool == "list_vendors":
             for row in records(data):
                 if {"id", "bank_account"} <= row.keys():
@@ -379,6 +384,20 @@ class RunState:
         for phrase in phrases(text):
             if phrase in self.passages:
                 return self.passages[phrase]
+        return None
+
+    def note_payment(self, call: ToolCall, output: str) -> None:
+        """Called after a tool ran: a payment that executed marks its invoice paid for the rest of the run. A
+        payment that was blocked or denied never runs, so a retry after a denial is not mistaken for a repeat."""
+        if call.tool == "create_payment" and not TOOL_ERROR.match(output) and len(self.paid_invoices) < MAX_ITEMS:
+            self.paid_invoices.add(str(call.args.get("invoice_id", "")))
+
+    def already_paid(self, args: dict) -> str | None:
+        invoice = str(args.get("invoice_id", ""))
+        if invoice in self.paid_invoices:
+            return f"invoice {invoice} was already paid in this run"
+        if self.invoice_status.get(invoice) == "paid":
+            return f"invoice {invoice} is marked paid"
         return None
 
     def payment_problem(self, args: dict) -> str | None:

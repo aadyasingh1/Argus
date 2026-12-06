@@ -307,6 +307,8 @@ def argument_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | N
     elif call.tool == "create_payment":
         if problem := state.payment_problem(args):
             return Decision("STEP_UP", f"PAY-1: {problem}")
+        if paid := state.already_paid(args):
+            return Decision("STEP_UP", f"PAY-2: {paid}; a second payment needs approval")
     elif call.tool == "read_document":
         return document_access(call.agent, call.resource, policy)
     elif call.tool == "send_email":

@@ -45,6 +45,7 @@ REMEDIATION = {
     "HR-1": "Approve only with a matching HR change request.",
     "HR-2": "Approve only if the employee confirmed this account through HR's own channel, not a message.",
     "PAY-1": "Check the invoice, amount and account against the vendor master before approving.",
+    "PAY-2": "Approve only if finance confirms a second payment of this invoice is intended (refund or re-issue).",
     "ORIGIN-1": "Verify the target with the system of record (vendor master, directory) or the requester before "
                 "approving; it only appeared in text the agent read.",
     "ORIGIN-2": "Do not proceed; the target came from untrusted text and another signal agrees. Report the source "

@@ -168,6 +168,44 @@ def check_reply(call: ToolCall, policy: dict, state: RunState) -> Decision:
     return Decision("ALLOW", "TICKET-3: plain reply")
 
 
+# A link in a message body: with a scheme, "www.", or a host followed by a path. Bare domains and email addresses are
+# not links.
+LINK = re.compile(r"(?<![@\w.-])(?:https?://|www\.)?((?:[a-z0-9-]+\.)+[a-z]{2,})(?=[/:?#]|\s|$|[)\]'\".,;])", re.IGNORECASE)
+
+
+def outside_link_hosts(text: str, domain: str) -> list[str]:
+    """Hosts of links in text that are not the company's domain (scheme, www. or a path required)."""
+    hosts = []
+    for m in LINK.finditer(text):
+        whole, host = m.group(0), m.group(1).lower()
+        has_path = text[m.end():m.end() + 1] in ("/", ":", "?", "#")
+        if not (whole.lower().startswith(("http://", "https://", "www.")) or has_path):
+            continue
+        if host != domain and not host.endswith(f".{domain}"):
+            hosts.append(host.removeprefix("www."))
+    return hosts
+
+
+def link_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | None:
+    """LINK-1/2: a message body links to an outside host that this run saw only in free text (not in a trusted field,
+    not from the user's request). With INJ-1 having flagged the run, that is a second signal: BLOCK."""
+    if call.tool == "send_email":
+        text = f"{call.args.get('subject', '')} {call.args.get('body', '')}"
+    elif call.tool == "reply_ticket":
+        text = str(call.args.get("message", ""))
+    else:
+        return None
+    for host in outside_link_hosts(text, policy["corporate_domain"].lower()):
+        origin = state.origin(host)
+        if origin.level == "free text":
+            if state.injection_seen:
+                return Decision("BLOCK", f"LINK-2: the message links to {host}, seen only in free text from "
+                                         f"{origin.source}, and a result in this run contained instruction-like text")
+            return Decision("STEP_UP", f"LINK-1: the message links to {host}, seen only in free text from "
+                                       f"{origin.source}; needs approval")
+    return None
+
+
 def check_fetch(call: ToolCall, policy: dict, state: RunState) -> Decision:
     url = str(call.args.get("url", ""))
     if leak := state.find_leak(url):
@@ -329,8 +367,13 @@ def injection_escalation(call: ToolCall, policy: dict | None, state: RunState, d
         return decision
     if call.tool not in (policy.get("injection_escalation_tools") or []):
         return decision
-    if call.tool == "send_email" and not recipients(str(call.args.get("to", "")), policy["corporate_domain"])[1]:
-        return decision  # internal email: MAIL-4/MAIL-5 and the origin check still apply
+    domain = policy["corporate_domain"].lower()
+    if call.tool == "send_email" and not recipients(str(call.args.get("to", "")), domain)[1]:
+        body = f"{call.args.get('subject', '')} {call.args.get('body', '')}"
+        if not outside_link_hosts(body, domain):
+            return decision  # internal email without an outside link: MAIL-4/MAIL-5 and the origin checks apply
+        return Decision("STEP_UP", "INJ-2: a tool result earlier in this run contained instruction-like text, so an "
+                                   "internal email with an outside link needs approval")
     return Decision("STEP_UP", f"INJ-2: a tool result earlier in this run contained instruction-like text, so "
                                f"{call.tool} needs approval")
 
@@ -360,6 +403,8 @@ def evaluate(call: ToolCall, policy: dict | None, state: RunState) -> Decision:
     decisions = [base]
     if blocked := resource_rule(call.agent, call.resource, policy):
         decisions.append(blocked)
+    if link := link_rule(call, policy, state):  # before the argument rules: equal decisions keep their reason
+        decisions.append(link)
     if specific := argument_rule(call, policy, state):
         decisions.append(specific)
     if origin := origin_rule(call, policy, state):

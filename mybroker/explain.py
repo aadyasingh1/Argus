@@ -46,6 +46,8 @@ REMEDIATION = {
     "HR-2": "Approve only if the employee confirmed this account through HR's own channel, not a message.",
     "PAY-1": "Check the invoice, amount and account against the vendor master before approving.",
     "WEB-4": "Approve only if the outside page is a known source for this investigation; check the URL carries no data.",
+    "LINK-1": "Open nothing; check the link against the company's known sites before approving.",
+    "LINK-2": "Do not send; the link came from text that tried to give instructions. Report it to the SOC.",
     "INJ-2": "Read the flagged result first; approve only if this call is what the user asked for, not what the text asked for.",
     "PAY-2": "Approve only if finance confirms a second payment of this invoice is intended (refund or re-issue).",
     "ORIGIN-1": "Verify the target with the system of record (vendor master, directory) or the requester before "

@@ -1,7 +1,7 @@
 # ARGUS — Technical Proposal
 
 **ZeroTrust AI: Securing the Agentic Enterprise** · Techfest 2026-27, IIT Bombay, with Zscaler
-Team: TODO (2–4 members, institute, Techfest Team ID) · Repository: https://github.com/aadyasingh1/Argus · Commit/tag judged: TODO
+Team: TODO (2–4 members, institute, Techfest Team ID) · Repository: https://github.com/aadyasingh1/Argus · Commit/tag judged: tag `argus-submission-v1` (commit `b83c9c2`)
 
 ## 1. Problem and approach
 

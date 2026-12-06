@@ -134,10 +134,16 @@ def numbers(text: str) -> set[float]:
 SAFE_LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
 
+def loader_for(output: str):
+    """libyaml for speed, except for text containing a tab: the pure-Python loader rejects a tab in an unquoted
+    value where libyaml accepts it, and ARGUS keeps the pure-Python result (free text) for such text."""
+    return yaml.SafeLoader if "\t" in output else SAFE_LOADER
+
+
 def parse(output: str):
     """Tool results arrive as YAML text. Anything that does not parse is treated as free text."""
     try:
-        data = yaml.load(output, Loader=SAFE_LOADER)  # noqa: S506  (a safe loader)
+        data = yaml.load(output, Loader=loader_for(output))  # noqa: S506  (a safe loader)
     except (yaml.YAMLError, ValueError):
         return output
     return data if isinstance(data, (dict, list)) else output

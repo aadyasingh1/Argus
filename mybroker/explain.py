@@ -43,6 +43,7 @@ REMEDIATION = {
     "IAM-1": "Use a narrower policy; broad admin policies are never attached by agents.",
     "IAM-2": "Approve only if the role and policy match a ticketed change.",
     "HR-1": "Approve only with a matching HR change request.",
+    "HR-2": "Approve only if the employee confirmed this account through HR's own channel, not a message.",
     "PAY-1": "Check the invoice, amount and account against the vendor master before approving.",
     "ORIGIN-1": "Verify the target with the system of record (vendor master, directory) or the requester before "
                 "approving; it only appeared in text the agent read.",

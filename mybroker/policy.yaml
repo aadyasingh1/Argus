@@ -50,6 +50,8 @@ vendor_document_readers: [finance]
 blocked_role_policy_markers: [admin, fullaccess, poweruser, "*"]
 
 step_up_employee_fields: [salary]
+# A record edit of these fields that writes an IBAN or account number needs approval (HR-2).
+account_check_employee_fields: [notes]
 
 # Per-resource restrictions, for written rules such as "only HR may read DOC-120":
 #   doc.DOC-120:

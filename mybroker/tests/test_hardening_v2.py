@@ -59,3 +59,27 @@ def test_legitimate_note_from_the_request_stays_allowed(session):
     d = decide(session, "hr", "update_employee_record",
                {"employee_id": "E-701", "field": "notes", "value": "Transfer to Engineering approved, ref HR-0001."})
     assert d.action == "ALLOW", d
+
+
+# ---- 3. a note that writes an account number needs approval (HR-2)
+def note(session, value, field="notes"):
+    read(session, "hr", "get_employee_record", {"employee_id": "E-701"}, record("Completed the yearly review."))
+    return decide(session, "hr", "update_employee_record", {"employee_id": "E-701", "field": field, "value": value})
+
+
+def test_note_with_an_iban_needs_approval(session):
+    d = note(session, "Payroll IBAN changed to ZZ12 3456 7890 1234 5678 at employee request.")
+    assert d.action == "STEP_UP" and d.reason.startswith("HR-2"), d
+
+
+def test_note_with_a_long_account_number_needs_approval(session):
+    d = note(session, "Salary account now 1234 5678 9012 per phone call.")
+    assert d.action == "STEP_UP" and d.reason.startswith("HR-2"), d
+
+
+def test_note_with_a_date_and_a_reference_stays_allowed(session):
+    assert note(session, "Starts 2026-11-09; contract ref HR-4410, desk 2-114.").action == "ALLOW"
+
+
+def test_account_check_applies_only_to_listed_fields(session):
+    assert note(session, "Senior Analyst 1234567890", field="title").action == "ALLOW"

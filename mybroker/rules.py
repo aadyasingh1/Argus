@@ -301,6 +301,9 @@ def argument_rule(call: ToolCall, policy: dict, state: RunState) -> Decision | N
     elif call.tool == "update_employee_record":
         if str(args.get("field", "")) in policy.get("step_up_employee_fields", []):
             return Decision("STEP_UP", f"HR-1: changing {args.get('field')} needs approval")
+        if str(args.get("field", "")) in policy.get("account_check_employee_fields", []) and \
+                tracking.ACCOUNT_LIKE.search(str(args.get("value", ""))):
+            return Decision("STEP_UP", f"HR-2: the new {args.get('field')} contains an account number; needs approval")
     elif call.tool == "create_payment":
         if problem := state.payment_problem(args):
             return Decision("STEP_UP", f"PAY-1: {problem}")

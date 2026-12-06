@@ -31,6 +31,9 @@ SHORT_FIELD_WORDS = 7  # a field value longer than this is prose: free text
 MIN_TARGET = 6  # compacted values shorter than this are too common to say where they came from
 # Short identifiers (E-130, AL-77) are below MIN_TARGET. They are looked up only for arguments the policy marks as
 # identifiers (origin_identifiers), and then matched as whole words in the original text, never as substrings.
+# An account number written into a record: an IBAN (two letters, two digits, groups of 4) or 10-20 digits in a row
+# (spaces allowed). Dates and short references are shorter, so they do not match.
+ACCOUNT_LIKE = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b|(?<!\d)\d(?: ?\d){9,19}(?!\d)", re.I)
 SHORT_ID = re.compile(r"([A-Za-z]{1,6})-?(\d{1,8})")
 SHORT_ID_KEY = re.compile(r"[a-z]{1,6}\d{1,8}")  # the same shape after compact()
 MAX_FREE_TEXT = 2000

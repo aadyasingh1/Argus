@@ -1,0 +1,21 @@
+# Memory under load (4 CPUs, 8 GB, 100 workers, 60 s; image from the parser commit d20d23d). Samples every 3 s: epoch, container memory.
+## mem-passthrough: start 82.61MiB, middle 96.41MiB, end 96.87MiB; calls 6599
+## mem-argus: start 84.6MiB, middle 129.3MiB, end 188.1MiB; calls 6594
+## mem-argus-nostepup: start 85.26MiB, middle 118.3MiB, end 179.5MiB; calls 6576
+## mem-argus-arena2: start 85.03MiB, middle 126.8MiB, end 190.5MiB; calls 6599
+
+# In-process attribution with fixed tool data (perf/mem-attrib.txt)
+660 runs, 6600 calls: Python heap growth 5.7 MiB (0.9 KiB per call)
+top growth by allocating line:
+       972.4 KiB  re/__init__.py:186
+       783.8 KiB  mybroker/tracking.py:275
+       783.8 KiB  mybroker/tracking.py:274
+       578.0 KiB  mybroker/tracking.py:268
+       557.6 KiB  yaml/constructor.py:49
+       263.0 KiB  mybroker/tracking.py:395
+       216.4 KiB  mybroker/tracking.py:112
+       185.2 KiB  mybroker/tracking.py:286
+sessions kept: 660; RunState objects kept: 660
+items per RunState (max over runs; caps: 5000 per dict store, 2000 free-text entries):
+   identifiers 6, amounts 1, passages 12, trusted 22, free_text 56, free_raw 56, short_ids 3, written_values 5, invoices 3, vendor_accounts 3, source_levels 2, trust_signals 1
+   largest free_text + free_raw content in one run: 936 characters

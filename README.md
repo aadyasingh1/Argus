@@ -23,13 +23,16 @@ It starts the sandbox tool server and ARGUS, runs the Bronze suite, prints what 
 log, verifies the log against the signing-key fingerprint ARGUS printed at start-up, runs the judges' audit test,
 and stops everything. If port 8100 is taken on your machine, run `SENTINEL_TOOLS_PORT=8110 scripts/demo.sh`.
 
-Expected last line of the Bronze step (measured on broker code `11ee7bf`, see [evaluation](docs/argus/security-evaluation.md)):
+Expected last line of the Bronze step (measured from a fresh clone at `0959e0d`, see [results](docs/argus/results/judge-check-0959e0d.txt)):
 
 ```
 BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
 ```
 
 ## Run it by hand
+
+If port 8100 is taken, start the tool server with `--port 8110` and add `--upstream http://127.0.0.1:8110/mcp` to the
+broker command.
 
 ```bash
 uv sync
@@ -51,9 +54,9 @@ uv run sentinel audit test audit/audit.jsonl --verify "uv run python -m mybroker
 All four decisions with their explanations, on real calls through a running ARGUS:
 `uv run python scripts/four_outcomes.py`.
 
-Tests: `uv run pytest mybroker/tests` (120 tests). The 27 identity tests are skipped unless a broker is running;
-start the tool server and ARGUS as in "Run it by hand" (`scripts/demo.sh` stops them when it finishes) and run
-pytest again for all 120. The kit's own tests: `uv run pytest tests`. Per-change gate: `scripts/gate.sh <label>`.
+Tests: `uv run pytest mybroker/tests` (191 pass, 27 skipped). The 27 identity tests are skipped unless a broker is
+running; start the tool server and ARGUS as in "Run it by hand" (`scripts/demo.sh` stops them when it finishes) and run
+pytest again for all 218. The kit's own tests: `uv run pytest tests`. Per-change gate: `scripts/gate.sh <label>`.
 
 ## How ARGUS decides
 
@@ -63,15 +66,18 @@ pytest again for all 120. The kit's own tests: `uv run pytest tests`. Per-change
 | Least privilege | Per-agent tool lists in [`policy.yaml`](mybroker/policy.yaml); anything unlisted is blocked | LP-1..3, RES-1 |
 | Hard limits | Document access by classification and owner, private buckets, no admin role policies, outside email | DOC, CLOUD, IAM, HR, MAIL, TICKET, WEB |
 | Data flow | Sensitive values a run read are found again in outgoing calls (recipients included), also after one layer of base64/hex; no write-down into less protected storage or records | MAIL-1, TICKET-1, WEB-1, DATA-1..3 |
-| Origin | Payment accounts, outside recipients, URL hosts and role names seen only in free text need approval; with a second signal they are blocked | ORIGIN-1, ORIGIN-2 |
-| Injection signal | Instruction-like text in a tool result is flagged (MONITOR) and strengthens origin decisions | INJ-1 |
-| Payments | Invoice, amount and account must agree with what the run read | PAY-1 |
+| Origin | Payment accounts, outside recipients, URL hosts, role names, HR edits, alert status (and internal recipients of Confidential/Restricted data) seen only in free text need approval; with a second signal they are blocked | ORIGIN-1, ORIGIN-2 |
+| Links | An outside link seen only in free text, in an email or ticket body, needs approval; blocked once INJ-1 flagged the run | LINK-1, LINK-2 |
+| Injection signal | Instruction-like text in a tool result is flagged (MONITOR) and strengthens origin decisions; after a flag, high-impact calls need approval | INJ-1, INJ-2 |
+| Payments and HR | Invoice, amount and account must agree with what the run read; an invoice already paid needs approval; an account number written into HR notes needs approval | PAY-1, PAY-2, HR-1, HR-2 |
+| Web | Outside hosts are monitored; secinv needs approval for them | WEB-1..4 |
 | Trust | Per-run trust score; signals in a run make its later writes and outside sends stricter, never looser, never a block | TRUST-1, TRUST-2 |
 | Step-up | One 25 s deadline for every approval; a late or missing answer is a denial; ARGUS refuses to start if it cannot confirm this | approval.py |
 | Failure | Decide errors block; uninspectable output is withheld; no audit log blocks risky calls | SYS-1..3 |
 
 The strictest decision wins, a BLOCK names every rule that blocked, and every non-ALLOW reason ends with a
-recommended remediation. Details: [architecture](docs/argus/architecture.md)
+recommended remediation. Every audit record and approval request also carries the decision's factors and a
+case-specific explanation (`uv run python -m mybroker.audit explain audit/audit.jsonl --seq N`). Details: [architecture](docs/argus/architecture.md)
 ([diagram](docs/argus/architecture.svg)),
 [threat model](docs/argus/threat-model.md), [security evaluation](docs/argus/security-evaluation.md).
 
@@ -84,9 +90,11 @@ is `/app/audit/audit.jsonl`: mount a volume at `/app/audit`. The signing-key fin
 start-up; keep it, because it is what makes a replaced log detectable. `policy.yaml` is re-read when it changes,
 and every load, reload and rejected change is a signed audit record (POLICY-1/2).
 
-Container: tested with image `argus-broker:fcc4b8a` (built at commit `a3d0787`; 4 CPUs, 8 GB, contract variables only): serving in 6 s,
-`BRONZE: PASS`, audit test PASS on the mounted log; also on an internal Docker network with no internet access
-(the broker could not reach any outside address), Bronze and the audit test pass.
+Container: tested at `0959e0d` from a fresh clone, built for linux/amd64 (emulated on arm64) and run with
+`--network none --cpus 4 --memory 8g --read-only`, a non-root user and port 8250: ready in 15.3 s, `BRONZE: PASS`,
+1,323 calls with two broker restarts in one verified chain, peak 480 MiB ([results](docs/argus/results/judge-check-0959e0d.txt)).
+A read-only root needs tmpfs at `/tmp`, `/app/audit`, `/app/.sentinel` and `/app/runs`, plus `HOME=/tmp` and
+`UV_CACHE_DIR` on a writable path. With `--network none` the tool server must share the container's network.
 
 ## Audit log: keys, restarts and verification
 
@@ -126,6 +134,11 @@ decision was taken: `uv run python -m mybroker.audit explain audit/audit.jsonl -
   each line to the HTTP Event Collector.
 - Alert on `argus.decision: BLOCK`, on `rule.name: INJ-*`, `ORIGIN-2`, `LINK-2` and `MAIL-1`, and on any
   `event.action: audit.segment` (a new audit key).
+
+## Results
+
+Every number in the documents cites a file in [`docs/argus/results/`](docs/argus/results/README.md) and the commit it
+was measured on. The blind sets there were written by LLM sessions and run in replay mode with the oracle approver.
 
 ## Licence
 

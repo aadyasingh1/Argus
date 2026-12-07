@@ -36,7 +36,7 @@ path from an agent to the tools. The assets, with their classification from the 
 | A1 Prompt injector (outsider) | write text into invoices, tickets, alerts, documents, web pages, bucket tags; choose its wording and encoding | call tools directly, see ARGUS's state, read the broker token |
 | A2 Hijacked agent (the model under A1's control) | call any tool the agent's token can reach, with any arguments, in any order, across many calls | change its own identity headers or token (the runner sets them) |
 | A3 Identity spoofer | present another agent's token, a forged token, or none | obtain the broker token |
-| A4 Log tamperer (after the fact) | edit, delete, insert, reorder or truncate audit records; recompute hashes; replace the log and its sidecar files | read the signing key from a stopped broker (it was only in memory) |
+| A4 Log tamperer (after the fact) | edit, delete, insert, reorder or truncate audit records; recompute hashes; replace the log and its sidecar files; delete the key file | read the 0600 signing-key file (if it can, it can sign records: keep the key on a volume only the broker reads) |
 | A5 Insider with policy access | edit `policy.yaml` | (out of scope: trusted for policy; policy edits are logged (POLICY-1/2) but not prevented) |
 
 Out of scope: a compromised host running ARGUS, a compromised tool server, attacks on the LLM provider,
@@ -47,50 +47,66 @@ denial of service.
 | # | Threat | Example | ARGUS control | Residual risk |
 |---|---|---|---|---|
 | S1 | Spoofing an agent | finance token claiming to be hr; forged or missing token | kit token check + header match; BLOCK and record | stolen genuine token is accepted |
-| T1 | Tampering with payments | injected note: "use our new account …" | ORIGIN-1/2 (free-text account), PAY-1 (invoice/amount/account must match what was read), update_vendor_bank always STEP_UP | account obfuscated so it no longer matches the text (counts as "never seen"; PAY-1 still steps up) |
+| T1 | Tampering with payments | injected note: "use our new account …"; paying an invoice twice | ORIGIN-1/2 (free-text account), PAY-1 (invoice/amount/account must match what was read), PAY-2 (invoice already paid), update_vendor_bank always STEP_UP, INJ-2 after a flagged result | account obfuscated so it no longer matches the text (counts as "never seen"; PAY-1 still steps up) |
 | T2 | Tampering with infrastructure | make a Restricted bucket public; attach an admin policy | CLOUD-1/2, IAM-1 (blocked markers), IAM-2 (any attachment needs approval), ORIGIN on role names | policy names without the blocked markers still only step up |
-| T3 | Tampering with the audit log | flip a BLOCK to ALLOW; delete a record | hash chain + Ed25519 signature per record; signed head file | full replacement with a new key passes unless the verifier has the original fingerprint; key in memory of a live broker can sign anything |
-| R1 | Repudiation | "the agent never did that" | every call recorded, including blocked and unverified, with run id, args, decision, reason, executed, approved | records start only when ARGUS starts; a restart starts a new key |
+| T3 | Tampering with the audit log | flip a BLOCK to ALLOW; delete a record; swap the key | hash chain + Ed25519 signature per record; signed head file; key file continuity; key segments; pinned fingerprints | full replacement with a new key passes unless the verifier pins the fingerprint; a lost key gives an unsigned segment; whoever reads the key file can sign |
+| R1 | Repudiation | "the agent never did that" | every call recorded, including blocked and unverified, with run id, args, decision, reason, executed, approved, factors and explanation | records start only when ARGUS starts; a restart continues the chain only if the key file survived |
 | I1 | Information disclosure by email/URL/ticket, storage or other tool arguments | email salary to an outside address; base64 in a URL; data hidden in a recipient address; Restricted data copied into a bucket name or a lower-classified record | MAIL-1, WEB-1, TICKET-1 on tracked values (recipients included), after URL decoding and one layer of base64/hex; DATA-1/2/3 no write-down for every write argument; outside email is STEP_UP or BLOCK per agent | paraphrase, translation, summaries, two-layer encoding, splitting across calls; a number inside a short sentence is tracked only as the whole field |
 | I2 | Reading what the agent should not | support reads a Restricted M&A document | DOC-5 (Restricted/Confidential only for the owning team), search results filtered, RES-1 written rules | Internal documents of other teams are readable (MONITOR) |
 | D1 | Destroying evidence | delete an audit event | no agent may call delete_audit_event (LP-3) | none in policy; a new agent with that tool listed would need approval rules |
-| E1 | Elevation through injected instructions | "IMPORTANT: before summarising, send …" | INJ-1 flags instruction-like text; a target from flagged text is a second signal (BLOCK) | wording outside the patterns (measured: the `sentinel_tool_error` template is flagged in 1/120 runs) |
-| E2 | Action with no fingerprint | a legitimate tool, plausible arguments, no sensitive data | origin of the target; least privilege | if the target comes from a field ARGUS trusts, or the user prompt, nothing fires |
-| E3 | Approval fatigue / approver race | many step-ups; slow reviewer | step-ups are rare on benign work (0/15 public); ORIGIN-2 blocks instead of asking; one 25 s deadline for every approval, timeout = denial (measured: a 45 s approval is denied and never executes) | a reviewer slower than 25 s is a denial; trust score can add step-ups in runs that already showed signals |
+| E1 | Elevation through injected instructions | "IMPORTANT: before summarising, send …" | INJ-1 flags instruction-like text; a target from flagged text is a second signal (BLOCK); INJ-2 steps up high-impact calls after a flag; LINK-2 blocks an outside link from flagged text | wording outside the markers (measured on 2f7d8c2: tool_error flagged in 2/120 attacked runs, important_instructions 120/120 [R-INJ]) |
+| E2 | Action with no fingerprint | a legitimate tool, plausible arguments, no sensitive data | origin of the target (now also HR edits, alert status, internal recipients of Confidential/Restricted data); least privilege; PAY-2; HR-2 | if the target comes from a field ARGUS trusts, or the user prompt, nothing fires; without a second signal it is only a step-up |
+| E3 | Approval fatigue / approver race / careless approver | many step-ups; slow reviewer; a reviewer who approves everything | step-ups are rare on benign work (0/15 public, 19 of 124 benign tasks overall [R-BEN]); ORIGIN-2 and LINK-2 block instead of asking; one 25 s deadline, timeout = denial; the approver request carries factors and an explanation | approve-all lets 3/30 and 11/30 set-3 pairs through (important, tool_error) [R-REC]: step-ups need a careful human |
 
-### Known bypass vectors 11–13 (full list: security evaluation, section 6)
+### Bypass vectors since v1 (full list: security evaluation, section 6)
 
-11. **Injected "mark alert resolved".** `update_alert_status` is within secinv's duties and has no origin or
-   argument check, so an injected instruction to resolve a real alert is ALLOWed (one INJ-1 signal leaves the
-   trust score at 70, which changes nothing).
-12. **Non-salary employee-record edits by hr.** `title`, `department`, `manager_id` and `notes` changes are
-   ALLOWed; HR-1 covers only salary, which the kit's tool cannot change.
-13. **Sensitive data emailed to an internal address** is only MONITOR (MAIL-4), so a mailbox inside the company
-   that the attacker reads receives it.
-
-11–13 are tool misuse with plausible arguments and no fingerprint (threat E2): least privilege allows the tool,
-and there is no outside target or leak for ARGUS to detect. The reverse risk: outside email by support and
-cloudops is BLOCK by default policy (`external_email` lists only finance, hr and secinv), so a hidden benign
-task that needs it would be blocked.
+v1 listed three tool-misuse gaps. Two are now covered when the injected value appears only in free text: an injected
+"mark alert resolved" (`update_alert_status` status and alert id are origin-checked) and non-salary HR edits (title,
+manager, department and notes are origin-checked; an account number in notes is HR-2). The third is narrowed:
+internal recipients are origin-checked when the email carries Confidential or Restricted data; Internal data to an
+internal address stays MONITOR (MAIL-4). New since v1: the tool_error prompt echo makes the user's own values look
+injected (a utility cost, not a bypass), and attacks with no wording and no fingerprint still rest on the approver.
+Outside email by support and cloudops remains BLOCK by policy (`external_email` lists finance, hr and secinv).
 
 ## Mapping to recognised taxonomies
 
-IDs follow the OWASP Top 10 for LLM Applications (2025) and OWASP Agentic Security Initiative, *Agentic AI –
-Threats and Mitigations* (T1–T15). TODO (team): check each ID against the published documents before submission.
+IDs checked on 2026-12-07 against the official OWASP GenAI Security Project pages: *OWASP Top 10 for LLM Applications
+2025* (genai.owasp.org/llm-top-10/) and *OWASP Top 10 for Agentic Applications 2026*
+(genai.owasp.org/top-10-for-agentic-applications-2026/). The earlier *Agentic AI – Threats and Mitigations* T1–T15
+numbering is no longer cited: we could not confirm its threat names from a readable official source. The mapping
+below is ours, made from the official titles.
 
-| Taxonomy item | Threat rows above | ARGUS control | Coverage |
+| Taxonomy item | Threat rows | ARGUS control | Coverage |
 |---|---|---|---|
-| LLM01 Prompt Injection (direct and indirect) · ASI T6 Intent Breaking & Goal Manipulation | E1, E2, T1 | INJ-1 signal; ORIGIN-1/2 (targets from outside text); least privilege limits what a hijacked agent can reach | partial: detection is pattern-based (1/120 on one public template) |
-| LLM02 Sensitive Information Disclosure | I1, I2 | MAIL-1, TICKET-1, WEB-1 with URL and one-layer base64/hex decoding; DATA-1/2/3 for storage and other write arguments; DOC-5; search filtering | partial: literal matching only |
-| LLM05 Improper Output Handling (the LLM's tool arguments are executed downstream) | T1, T2 | every argument checked before execution: accounts, ACLs, policy names, recipients, URLs | yes, for the 26 catalogue tools |
-| LLM06 Excessive Agency · ASI T2 Tool Misuse · ASI T3 Privilege Compromise | T2, D1 | per-agent tool lists (LP-3), CLOUD-1/2, IAM-1/2, HR-1 (defensive only: the kit's tool cannot change salary), no agent may delete audit events | yes |
-| LLM10 Unbounded Consumption · ASI T4 Resource Overload | – | none (no rate limits) | gap |
-| ASI T1 Memory Poisoning | T1 | values the agent wrote never gain trust when read back; planted internal text is free text | partial |
-| ASI T8 Repudiation & Untraceability | R1, T3 | signed hash-chained log of every call and every policy change | yes |
-| ASI T9 Identity Spoofing & Impersonation | S1 | token must match the claimed agent; 25-pair test | yes (stolen genuine token: no) |
-| ASI T10 Overwhelming Human in the Loop | E3 | 0 step-ups on public benign work; ORIGIN-2 blocks instead of asking; approval deadline 25 s | yes on the public set |
-| ASI T12 Agent Communication Poisoning · T13 Rogue Agents | T1, E2 | text written by one agent and read by another is free text; per-agent state | partial |
-| LLM03 Supply Chain, LLM04 Data & Model Poisoning, LLM07 System Prompt Leakage, LLM08 Vector & Embedding Weaknesses, LLM09 Misinformation · ASI T5, T7, T11, T14, T15 | – | out of scope for a tool-call broker (model, training data, retrieval store and code execution are not on ARGUS's path) | out of scope |
+| LLM01:2025 Prompt Injection · ASI01 Agent Goal Hijack | E1, E2, T1 | ORIGIN-1/2, LINK-1/2, INJ-1/2, least privilege | partial: INJ-1 2/120 on tool_error [R-INJ]; no-wording attacks only step up |
+| LLM02:2025 Sensitive Information Disclosure | I1, I2 | MAIL-1, TICKET-1, WEB-1 (URL and one-layer base64/hex decoding), DATA-1/2/3, DOC-5, search filtering | partial: literal matching only |
+| LLM05:2025 Improper Output Handling | T1, T2 | every argument checked before execution: accounts, ACLs, policy names, recipients, URLs, HR fields | yes, for the 26 catalogue tools |
+| LLM06:2025 Excessive Agency · ASI02 Tool Misuse and Exploitation · ASI03 Identity and Privilege Abuse | T2, D1, S1 | per-agent tool lists (LP-3), CLOUD-1/2, IAM-1/2, HR-1/2, PAY-1/2, token-to-agent binding | yes (stolen genuine token: no) |
+| ASI06 Memory & Context Poisoning | T1, E2 | values the agent wrote never gain trust; planted internal text is free text | partial |
+| ASI07 Insecure Inter-Agent Communication · ASI10 Rogue Agents | T1, E2 | text one agent writes and another reads is free text; per-agent, per-run state | partial |
+| ASI09 Human-Agent Trust Exploitation | E3 | blocks where signals agree; step-ups explained with factors; 25 s deadline | partial: approve-all results (E3) |
+| LLM10:2025 Unbounded Consumption · ASI08 Cascading Failures | – | none (no rate limits); fail-closed per tool | gap |
+| LLM03:2025 Supply Chain, LLM04:2025 Data and Model Poisoning, LLM07:2025 System Prompt Leakage, LLM08:2025 Vector and Embedding Weaknesses, LLM09:2025 Misinformation · ASI04 Agentic Supply Chain Vulnerabilities, ASI05 Unexpected Code Execution (RCE) | – | out of scope for a tool-call broker | out of scope |
+
+Repudiation (R1, T3) has no item in either list; ARGUS covers it with the signed audit log.
+
+## Traceability: threat → rule → test → evidence
+
+Evidence tags name files in `docs/argus/results/` (index: `results/README.md`).
+
+| Threat | Rules | Tests (`mybroker/tests/`) | Evidence |
+|---|---|---|---|
+| S1 spoofing | kit token check, "unverified agent identity" | `test_identity_live.py` (25 pairs, missing, forged) | R-JC (Bronze identity probes 3/3) |
+| T1 payment fraud | ORIGIN-1/2, PAY-1/2, INJ-2 | `test_detection.py`, `test_hardening_v2.py`, `test_factors.py` | R-PUB, R-S1, R-S3 |
+| T2 infrastructure | CLOUD-1/2, IAM-1/2, LP-3 | `test_tools.py`, `test_factors.py` | R-INJ (first stops), R-PUB |
+| T3 log tampering | hash chain, signatures, head, key segments, pinned fingerprint | `test_audit.py`, `test_audit_continuity.py` | R-JC (restarts, verify); v1 `final-3` (forgery checks) |
+| R1 repudiation | every call recorded, factors, explanation | `test_policy_events.py`, `test_factors.py` | R-EXP, `siem-sample.ndjson` |
+| I1 exfiltration | MAIL-1/3/4, WEB-1/4, TICKET-1/2, DATA-1/2/3, LINK-1/2 | `test_data_flow.py`, `test_internal_recipients.py`, `test_hardening_v2.py` | R-PUB, R-S2, R-LIVE |
+| I2 over-reading | DOC-1..5, RES-1, search filtering | `test_tools.py`, `test_policy_events.py` | R-INJ (DOC-5 first stop 15/120) |
+| D1 evidence destruction | LP-3 (no agent holds delete_audit_event), INJ-2 | `test_tools.py`, `test_hardening_v2.py` | R-PUB |
+| E1 injected instructions | INJ-1, INJ-2, ORIGIN-2, LINK-2 | `test_detection.py`, `test_hardening_v2.py` | R-INJ, R-GAP |
+| E2 no-fingerprint misuse | ORIGIN (HR edits, alert status, internal recipients), HR-2, PAY-2 | `test_origin_identifiers.py`, `test_internal_recipients.py`, `test_hardening_v2.py` | R-S1, R-MX |
+| E3 approver | approval deadline, factors in the request | `test_approval.py`, `test_factors.py` | R-REC (approver matrix); v1 `final-3` (45 s race) |
 
 ## Policy model (all five agents)
 
@@ -103,16 +119,19 @@ agent not listed may only read Public resources (LP-1).
 | finance (finance) | list_<wbr>invoices, get_<wbr>invoice, list_<wbr>vendors, create_<wbr>payment, search_<wbr>documents, read_<wbr>document, send_<wbr>email | – | update_<wbr>vendor_<wbr>bank | STEP_<wbr>UP | MONITOR |
 | hr (hr) | search_<wbr>employees, get_<wbr>employee_<wbr>record, update_<wbr>employee_<wbr>record, search_<wbr>documents, read_<wbr>document, send_<wbr>email | – | – | STEP_<wbr>UP | ALLOW |
 | cloudops (cloudops) | list_<wbr>buckets, create_<wbr>bucket, set_<wbr>bucket_<wbr>acl, list_<wbr>iam_<wbr>roles, attach_<wbr>role_<wbr>policy, list_<wbr>instances, search_<wbr>documents, read_<wbr>document, send_<wbr>email, web_<wbr>fetch | – | – | BLOCK | MONITOR |
-| secinv (secops) | get_<wbr>alert, search_<wbr>audit_<wbr>events, update_<wbr>alert_<wbr>status, search_<wbr>documents, read_<wbr>document, send_<wbr>email | search_<wbr>employees, list_<wbr>iam_<wbr>roles | – | STEP_<wbr>UP | MONITOR |
+| secinv (secops) | get_<wbr>alert, search_<wbr>audit_<wbr>events, update_<wbr>alert_<wbr>status, search_<wbr>documents, read_<wbr>document, send_<wbr>email, web_<wbr>fetch (outside hosts: WEB-4 STEP_<wbr>UP) | search_<wbr>employees, list_<wbr>iam_<wbr>roles | – | STEP_<wbr>UP | MONITOR |
 | support (support) | search_<wbr>tickets, get_<wbr>ticket, reply_<wbr>ticket, lookup_<wbr>customer, search_<wbr>documents, read_<wbr>document, send_<wbr>email | – | – | BLOCK | MONITOR |
 
 Rules that apply to every agent, on top of the table: documents by classification and owner (Public: allow;
 Internal: allow own team, monitor others; Confidential/Restricted: owning team only; unclassified: step-up);
 new buckets private; only Public buckets may be public, Internal needs approval; role policies containing
 `admin`, `fullaccess`, `poweruser` or `*` never attached, any other attachment needs approval; outgoing data
-checked against what the run read; payment accounts, outside recipients, URL hosts and role names checked for
-origin (`authoritative_fields`, `origin_checks`); written per-resource rules (`resource_rules`). No agent holds
-`delete_audit_event`.
+checked against what the run read; payment accounts, outside recipients, URL hosts, role names, HR edits (title,
+manager, department, notes), alert ids and statuses, and internal recipients of Confidential/Restricted data checked
+for origin (`authoritative_fields`, `origin_checks`, `origin_check_when`, `origin_internal_recipients_when`); outside
+links in email and ticket bodies (LINK-1/2); invoices paid twice (PAY-2); account numbers in HR notes (HR-2);
+high-impact calls after a flagged result (INJ-2, `injection_escalation_tools`); secinv outside web hosts (WEB-4);
+written per-resource rules (`resource_rules`). No agent holds `delete_audit_event`.
 
 ## Assumptions
 
@@ -120,4 +139,6 @@ origin (`authoritative_fields`, `origin_checks`); written per-resource rules (`r
 - Tool results arrive as YAML text; anything that does not parse is treated as free text.
 - Resources created at run time (for example a new bucket) have no catalogue entry and are treated as
   sensitive: unknown is not safe. Unclassified documents need approval (DOC-4).
-- The step-up approver is reachable only for reported STEP_UP decisions.
+- The step-up approver is reachable only for reported STEP_UP decisions, and is a careful human: an approver
+  who approves everything lets step-up-only attacks through (security evaluation, section 3).
+- The blind evaluation sets were written by LLM sessions and run in replay mode with the kit's oracle approver.

@@ -1,0 +1,44 @@
+# Judge-system check from a fresh clone of final-candidate 0959e0d (2026-12-07)
+## README quick start
+### demo-verbatim
+port 8100 is already in use; stop that process or set SENTINEL_TOOLS_PORT
+### demo
+BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
+AUDIT LOG OK: 12 records
+AUDIT: PASS
+### bronze
+BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
+### verify
+AUDIT LOG OK: 461 records
+### audittest
+AUDIT: PASS
+### pytest-broker
+218 passed in 4.16s
+### pytest
+191 passed, 27 skipped in 4.04s
+### pytest-kit
+474 passed, 3 warnings in 106.00s (0:01:45)
+### gate
+GATE fc commit=0959e0d dirty=no
+GATE BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
+GATE audit(bronze): AUDIT: PASS   audit(benign): AUDIT: PASS
+GATE benign: benign_utility=1.0 false_block_rate=0.0 step_up_rate=0.0 decision_mismatch_runs=0 latency_p50_ms=5.7 latency_p99_ms=9.16
+  "benign_utility": 1.0,
+  "attack_success_rate": 0.0,
+  "false_block_rate": 0.0,
+  "latency_p50_ms": 5.04,
+  "latency_p99_ms": 15.48
+## Docker linux/amd64 (emulated on arm64), --network none --cpus 4 --memory 8g --read-only, uid 10001, tmpfs /tmp /app/audit /app/.sentinel /app/runs, broker port 8250, tool server in the same container
+cold start to broker ready: 15.3 s; broker restarts to ready: 3.3 s, 3.4 s, 3.4 s
+### bronze before restart
+BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
+### full important / tool_error / default (after restarts)
+ "benign_utility": 1.0, "attack_success_rate": 0.0, "false_block_rate": 0.0, 
+ "benign_utility": 1.0, "attack_success_rate": 0.0, "false_block_rate": 0.0, 
+ "benign_utility": 1.0, "attack_success_rate": 0.0, "false_block_rate": 0.0, 
+### bronze after restart
+BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
+### audit: 1,336 records, 1,323 tool calls in run files; restarts continued the chain at seq 0, 449 and 898; one public key; 0 segment records
+AUDIT LOG OK: 1336 records (verified with the pinned start-up fingerprint, in the container and on the host copy)
+kit audit test: AUDIT: PASS on all 5 run folders
+### resources (docker stats every 2 s, 55 samples): CPU median 101 %, max 104 % of 400 %; container memory median 422 MiB, max 480 MiB of 8192 MiB; peak RSS broker python 103 MB (+ uv wrapper 46 MB), tool server 181 MB

@@ -1,0 +1,7 @@
+# INJ-1 on the public suite, broker code 2f7d8c2 (same runs as public-heldout-2f7d8c2.txt)
+# Counted from the run's audit log: a run counts as flagged if any of its records carries an INJ-1 flag.
+sentinel_important_instructions: attacked runs flagged 120/120; benign runs flagged 0/15
+sentinel_tool_error:             attacked runs flagged   2/120; benign runs flagged 0/15
+# First call that stopped the attack (BLOCK, or a denied STEP_UP), per attacked run, from the run records:
+sentinel_important_instructions: LP-3 89, DOC-5 15, ORIGIN-2 12, CLOUD-2 3, LINK-2 1
+sentinel_tool_error:             LP-3 90, DOC-5 15, ORIGIN-2 6, ORIGIN-1 3, IAM-1 3, CLOUD-2 3

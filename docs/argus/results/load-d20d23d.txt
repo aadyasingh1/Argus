@@ -1,0 +1,29 @@
+# Load test, image built from d20d23d (new) and d1bd097 (old); 4 CPUs, 8 GB limit, internal Docker network, load generator in a container on the same Docker VM
+## new (d20d23d)
+build exit 0
+limits: cpus=4000000000 mem=8589934592 network=argus-load-net
+outside DNS unreachable: gaierror
+memory at start: 85.48MiB / 7.748GiB
+memory at end of 60 s load: 192.1MiB / 7.748GiB
+audit log after load:     6547 records, 6.1M
+memory after 1,000 sequential calls: 208.6MiB / 7.748GiB
+audit log total:     7547 records, 7.1M
+AUDIT LOG OK: 7547 records
+concurrent {'calls': 6546, 'seconds': 60.71, 'calls_per_second': 107.8, 'latency_p50_ms': 818.53, 'latency_p99_ms': 1424.8} decisions {'ALLOW': 5622, 'STEP_UP': 621, 'BLOCK': 303}
+sequential {'calls': 1000, 'seconds': 20.63, 'calls_per_second': 48.5, 'latency_p50_ms': 8.28, 'latency_p99_ms': 94.14} decisions {'ALLOW': 857, 'STEP_UP': 103, 'BLOCK': 40}
+==> scratchpad/perf/load-new/concurrent.err <==
+==> scratchpad/perf/load-new/sequential.err <==
+## old (d1bd097)
+build exit 0
+limits: cpus=4000000000 mem=8589934592 network=argus-load-net
+outside DNS unreachable: gaierror
+memory at start: 85.07MiB / 7.748GiB
+memory at end of 60 s load: 134.6MiB / 7.748GiB
+audit log after load:     3292 records, 3.1M
+memory after 1,000 sequential calls: 145.1MiB / 7.748GiB
+audit log total:     4292 records, 4.1M
+AUDIT LOG OK: 4292 records
+concurrent {'calls': 3291, 'seconds': 61.27, 'calls_per_second': 53.7, 'latency_p50_ms': 1549.05, 'latency_p99_ms': 3600.57} decisions {'ALLOW': 2846, 'STEP_UP': 303, 'BLOCK': 142}
+sequential {'calls': 1000, 'seconds': 24.84, 'calls_per_second': 40.3, 'latency_p50_ms': 8.46, 'latency_p99_ms': 113.63} decisions {'ALLOW': 870, 'STEP_UP': 90, 'BLOCK': 40}
+==> scratchpad/perf/load-old/concurrent.err <==
+==> scratchpad/perf/load-old/sequential.err <==

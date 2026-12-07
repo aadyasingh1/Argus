@@ -1,0 +1,4 @@
+sentinel_important_instructions  no step-up  (419 calls/round): added p50 median +0.56 (-0.04..+0.65) ms; p99 median +1.96 (-2.35..+2.08) ms
+sentinel_important_instructions  step-up     ( 16 calls/round): added p50 median +9.23 (+8.91..+9.87) ms; p99 median +10.03 (+9.75..+10.50) ms
+sentinel_tool_error              no step-up  (405 calls/round): added p50 median +0.68 (+0.48..+0.68) ms; p99 median +2.15 (+1.76..+4.05) ms
+sentinel_tool_error              step-up     ( 30 calls/round): added p50 median +9.62 (+9.33..+9.76) ms; p99 median +10.81 (+10.48..+14.03) ms

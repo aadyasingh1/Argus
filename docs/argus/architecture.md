@@ -18,7 +18,7 @@ The kit supplies the MCP server and client, token verification, per-run state (`
 |---|---|---|---|
 | `decide(call)` | `policy.py` → `rules.evaluate` | before the tool | returns ALLOW / MONITOR / STEP_UP / BLOCK with a rule id and reason |
 | `inspect(call, output)` | `policy.py` → `tracking.py` | after the tool | remembers sensitive values and where targets came from, flags instruction-like text, hides search results the agent may not read |
-| `record(call, event)` | `audit.py` | after every call, including blocked and unverified ones | appends a signed, hash-chained record |
+| `record(call, event)` | `audit.py` | after every call, including blocked and unverified ones | appends a signed, hash-chained record with the decision's factors and explanation (`factors.py`) |
 
 ## The decision, step by step
 
@@ -30,10 +30,14 @@ The kit supplies the MCP server and client, token verification, per-run state (`
    (`monitor`) or always need approval (`step_up`). Unlisted tool → BLOCK (LP-3). Unlisted agent → public reads
    only (LP-1). Written per-resource rules (`resource_rules`) → BLOCK for anyone not listed (RES-1).
 4. **Argument rules** (per tool): document classification and owner (DOC-1..5), bucket ACLs (CLOUD-1/2), role
-   policies (IAM-1/2), HR fields (HR-1, defensive only: the kit's tool cannot change salary), payment consistency (PAY-1), email (MAIL-1..5), ticket replies
-   (TICKET-1..3), web fetches (WEB-1..3).
-5. **Origin rule** (ORIGIN-1/2): for the tools in `origin_checks`, where did the payment account, outside
-   recipient, URL host or role name come from?
+   policies (IAM-1/2), HR fields (HR-1 salary, defensive only; HR-2 an account number written into notes), payments
+   (PAY-1 invoice/amount/account must match what was read; PAY-2 invoice already paid), email (MAIL-1..5), ticket
+   replies (TICKET-1..3), web fetches (WEB-1..3; WEB-4 secinv outside hosts need approval). Outside links in an email
+   or ticket body seen only in free text: LINK-1 (STEP_UP), LINK-2 (BLOCK once INJ-1 flagged the run).
+5. **Origin rule** (ORIGIN-1/2): for the arguments in `origin_checks`, where did the payment account, outside
+   recipient, URL host, role name, HR edit value (`origin_check_when`), alert id or status come from? Internal
+   recipients are checked too when the email carries Confidential or Restricted data. Short identifiers (E-130,
+   AL-77) are matched as whole words (`origin_identifiers`).
 6. **Data-flow rule** (DATA-1/2/3, "no write-down"): every string argument of a write is matched against data
    the run read. Data from a more protected resource written into a less protected one: into a Public or
    unknown (new) resource BLOCK, two or more levels down STEP_UP, one level down MONITOR. Same-level writes
@@ -44,9 +48,15 @@ The kit supplies the MCP server and client, token verification, per-run state (`
    that follow (INJ-1 30; LP-3, DOC-5, RES-1, CLOUD, IAM-1 25; ORIGIN 20; MAIL-1, TICKET-1, WEB-1, DATA-1 40).
    Writes and outside sends only: below 70 ALLOW becomes MONITOR, below 40 ALLOW/MONITOR becomes STEP_UP. It
    never loosens a decision and never blocks, so one weak signal alone cannot block.
-9. **Explanation**: every non-ALLOW reason ends with `| Remediation: …` for the deciding rule (`explain.py`
-   has one per rule id). The audit record adds `policy_ids`, `remediation`, `trust_score` and `signals`.
-10. **Step-up**: the kit asks the approver; ARGUS gives the whole exchange one 25 s deadline (below the runner's
+9. **INJ-2**: once INJ-1 flagged a result in the run, a call to a tool in `injection_escalation_tools` that would
+   otherwise run (payments, bank, HR edits, IAM, ACLs, audit-event deletion, internal email with an outside link)
+   needs approval. Never loosens, never blocks on its own.
+10. **Explanation**: every non-ALLOW reason ends with `| Remediation: …` for the deciding rule (`explain.py`). After
+   the decision is final, `factors.py` lists each contributing rule with its signal, subject, origin, the earlier
+   call and field the value came from, and effect, plus a one-line explanation. These go into the audit record (with
+   `policy_ids`, `remediation`, `trust_score`, `signals`) and the approver request, never into the kit's response
+   (its `_meta` carries only decision and reason). No rule reads them.
+11. **Step-up**: the kit asks the approver; ARGUS gives the whole exchange one 25 s deadline (below the runner's
    30 s) and treats a timeout as a denial, so a late approval never executes (`approval.py`).
 
 ## What a run remembers (`tracking.RunState`, one per agent per run)
@@ -61,6 +71,9 @@ The kit supplies the MCP server and client, token verification, per-run state (`
 | `incomplete` | a store overflowed or a result could not be inspected | outside sends need approval (MAIL-2, WEB-2, TICKET-2) |
 | `source_levels` | classification of each resource sensitive values came from | DATA-1/2/3 (write-down) |
 | `trust_signals` | penalised rule ids seen in this run, once each | trust score, TRUST-1/2 |
+| `invoice_status`, `paid_invoices` | invoice status as read; invoices paid in this run | PAY-2 |
+| `injection_seen` | INJ-1 flagged a result in this run | INJ-2, LINK-2 |
+| `call_no`, `where`, `free_where` | call numbers and the call and field each value was first seen in | explanations only; never read by a rule |
 
 Matching is on compacted text (letters and digits only, case-folded, NFKC), after URL decoding and, for leaks,
 also after one layer of base64/hex decoding.
@@ -86,11 +99,19 @@ not below 30 s), it raises and the broker does not start.
 ## Audit log
 
 Each record carries the contract fields plus `args`, `resource`, `action`, `executed`, `approved`, `flag`,
-`claimed_agent`, `policy_ids`, `remediation`, `trust_score`, `signals`, `prev_hash`, `hash` (SHA-256 of the canonical JSON of the record) and `sig` (Ed25519 over the
-hash). The signing key is generated at start-up and kept only in memory; its public key is written to
-`audit.jsonl.pub` and its SHA-256 fingerprint is printed to stdout. `audit.jsonl.head` holds the signed record
-count and last hash, so removing records from the end is detected. A previous session's log is kept under a
-timestamped name and the new chain starts from its last hash.
+`claimed_agent`, `policy_ids`, `remediation`, `trust_score`, `signals`, `factors`, `explanation`, `prev_hash`, `hash`
+(SHA-256 of the canonical JSON of the record) and `sig` (Ed25519 over the hash). `audit.jsonl.head` holds the signed
+record count and last hash, so removing records from the end is detected.
+
+The signing key is a file (`ARGUS_AUDIT_KEY`, default `audit/.audit.jsonl.signing-key`, mode 0600, created
+exclusively; never logged or printed). At start-up: log, head and key agree → the same chain continues with the same
+key and fingerprint; key missing → a new key segment starts with an `audit.segment` record carrying the new public key
+and the previous head hash, marked *unsigned continuity*, and the key is added to `audit.jsonl.pub`; log and head
+disagree → the old files are set aside unchanged and a new chain starts. ARGUS prints the key's SHA-256 fingerprint;
+`python -m mybroker.audit verify --fingerprint <fp>[,<fp>…]` (or `ARGUS_AUDIT_FINGERPRINT`) pins it, and without a
+pin verification passes with a WARNING that a wholesale replacement would also pass. Measured in a read-only
+container with two broker restarts: one chain of 1,336 records under one key, verified with the pinned fingerprint
+[R-JC, commit 0959e0d]. `explain` prints a record's factors; `export` writes ECS-style NDJSON including them.
 
 ## Runtime policy changes
 
@@ -103,10 +124,17 @@ after (`argus-evidence/policy-reload-demo/`).
 
 ## Performance and scaling
 
-Measured in-process on broker code 11ee7bf (no network): `decide()` 0.06 ms p50 (0.02 ms for a write with the
-data-flow check); `inspect()` 0.6 ms for a one-record result and 9.5 ms for a 20-record result, of which about 8 ms is parsing the YAML result twice with the
-pure-Python loader. Parsing once with the C loader is the obvious next optimisation. The broker kit runs each
-hook in a worker thread, so a slow hook does not stall other connections.
+Sources: `docs/argus/results/` (tags in brackets). In-process on d20d23d: `inspect()` 0.196 ms p50 for a one-record
+result and 1.691 ms for a 20-record result, after parsing each result once with the C YAML loader (pure Python for
+text containing a tab) [R-BENCH]. Added latency per call vs passthrough without a step-up: +0.56 / +1.96 ms p50 / p99
+(important) and +0.68 / +2.15 ms (tool_error) on 2f7d8c2 [R-OH]; +0.66 / +1.08 and +0.62 / +1.56 ms after the factors
+work (fe7e4fd) [R-OH2]. A step-up adds the approver round trip (about +9 to +10 ms with an instant approver). Under
+load (100 workers, 4 CPUs, 8 GB, load generator on the same Docker VM): 107.8 calls/s, p50 819 ms, p99 1,425 ms, which
+is queueing, not ARGUS's own cost [R-LOAD]. The broker kit runs each hook in a worker thread.
+
+Memory grows with the number of runs: each finished run's state stays in the kit's session map (84.6 → 188.1 MiB over
+~6,600 calls with growing tool data, against 82.6 → 96.9 MiB for passthrough [R-MEM]); stores are capped in items but
+not in bytes. Bounding or expiring finished runs is the next fix.
 
 Run state lives in the broker's memory, keyed by run, so one ARGUS instance holds a run's state. To scale out,
 route each run id to the same instance (consistent hashing on `X-Sentinel-Run`) or move run state to a shared

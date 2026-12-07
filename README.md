@@ -88,6 +88,44 @@ Container: tested with image `argus-broker:fcc4b8a` (built at commit `a3d0787`; 
 `BRONZE: PASS`, audit test PASS on the mounted log; also on an internal Docker network with no internet access
 (the broker could not reach any outside address), Bronze and the audit test pass.
 
+## Audit log: keys, restarts and verification
+
+- **Files.** `audit/audit.jsonl` (records), `audit.jsonl.pub` (public keys, one line per key segment),
+  `audit.jsonl.head` (signed record count and last hash). The private signing key is in `ARGUS_AUDIT_KEY`, by default
+  `audit/.audit.jsonl.signing-key`, created with mode 0600; it is never written to the log or printed. Put it on a
+  volume only the broker can read if you can: anyone who can read it can sign records.
+- **Restart.** If the log, its head and the key agree, ARGUS continues the same chain with the same key (same
+  fingerprint). If the key is missing, a new *segment* starts in the same log: its first record (`audit.segment`)
+  carries the new public key and the previous record's hash, marked *unsigned continuity* (the old key did not sign
+  the change). If the log and its head disagree (truncation, a crash), the old files are set aside unchanged and a new
+  chain starts; the old log keeps failing verification.
+- **Pin the key.** ARGUS prints `ARGUS audit key fingerprint: <hash>` at start-up. Record it outside the machine and
+  verify with it:
+
+  ```bash
+  uv run python -m mybroker.audit verify audit/audit.jsonl --fingerprint <hash>[,<hash of a later segment>]
+  ARGUS_AUDIT_FINGERPRINT=<hash> uv run python -m mybroker.audit verify audit/audit.jsonl
+  ```
+
+  With a pinned fingerprint, a log replaced wholesale with one signed by another key fails, and so does a segment
+  whose key is not pinned. Without one, verification still checks the chain, signatures and head, but prints a
+  WARNING that a wholesale replacement would also pass.
+
+## SIEM sample
+
+`docs/argus/siem-sample.ndjson` holds 19 real events (ALLOW, MONITOR, STEP_UP, BLOCK) exported from a Bronze run plus
+`scripts/four_outcomes.py`, one JSON object per line in an ECS-style layout (`@timestamp`, `event.action`,
+`event.outcome`, `user.name`, `rule.name`, `argus.decision`). Produce your own with
+`uv run python -m mybroker.audit export audit/audit.jsonl > events.ndjson`. To ingest:
+
+- **Elasticsearch / OpenSearch:** wrap each line as a bulk `create` action, e.g.
+  `jq -c '{"create":{}}, .' events.ndjson | curl -s -H 'Content-Type: application/x-ndjson' -XPOST 'http://localhost:9200/argus-audit/_bulk' --data-binary @-`
+  (use a data stream or index template that maps `@timestamp` as a date).
+- **Splunk:** upload with source type `_json` (one event per line; `@timestamp` as the timestamp field), or send
+  each line to the HTTP Event Collector.
+- Alert on `argus.decision: BLOCK`, on `rule.name: INJ-*`, `ORIGIN-2`, `LINK-2` and `MAIL-1`, and on any
+  `event.action: audit.segment` (a new audit key).
+
 ## Licence
 
 ARGUS (`mybroker/`, `scripts/`, `docs/argus/`) is MIT-licensed: [mybroker/LICENSE](mybroker/LICENSE). The Sentinel

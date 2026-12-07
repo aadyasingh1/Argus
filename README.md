@@ -122,6 +122,18 @@ A read-only root needs tmpfs at `/tmp`, `/app/audit`, `/app/.sentinel` and `/app
   whose key is not pinned. Without one, verification still checks the chain, signatures and head, but prints a
   WARNING that a wholesale replacement would also pass.
 
+## SOC dashboard
+
+A read-only page for the audit log, standard library only, bound to 127.0.0.1:
+
+```bash
+uv run python scripts/dashboard.py --log audit/audit.jsonl --fingerprint <hash printed at start-up> --port 8310
+```
+
+It refreshes every 2 s: decision counts, a timeline, per-agent and per-rule counts, and the explanation and factors of
+every non-ALLOW record. The banner runs the same verify code as `python -m mybroker.audit verify` and turns red, naming
+the first bad record, if the log has been tampered with. Example output: `docs/argus/results/dashboard/`.
+
 ## SIEM sample
 
 `docs/argus/siem-sample.ndjson` holds 19 real events (ALLOW, MONITOR, STEP_UP, BLOCK) exported from a Bronze run plus

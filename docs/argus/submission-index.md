@@ -36,7 +36,9 @@ old IDs in the raw evidence to the new ones.
 | Threat model (OWASP Top 10 for LLM Applications 2025 / for Agentic Applications 2026 mapping, traceability table) and per-agent policy model | `docs/argus/threat-model.md` |
 | Policy (human-readable YAML) | `mybroker/policy.yaml` |
 | Tests (218: 191 unit + 27 identity with a broker) and per-change gate | `mybroker/tests/`, `scripts/gate.sh` |
-| Result files behind every number | `docs/argus/results/` |
+| Result files behind every number (single source of truth: `results/README.md`) | `docs/argus/results/` |
+| SOC dashboard | `scripts/dashboard.py`, `scripts/tests/test_dashboard.py`, `docs/argus/results/dashboard/` |
+| Answers to likely judge questions | `docs/argus/judge-qa.md` |
 | Why a decision was taken (factors, explanation) | `python -m mybroker.audit explain`, `docs/argus/siem-sample.ndjson` |
 | Four decision outcomes demo | `scripts/four_outcomes.py` |
 | Late-approval finding, options and the fix (option B) | `argus-evidence/late-approval-options.md`, `mybroker/approval.py` |
@@ -56,7 +58,7 @@ old IDs in the raw evidence to the new ones.
 | Runtime policy adaptation (5%) | reload on change, logged, measured live | change seen on next call |
 | Performance & scalability (5%) | +0.62–0.66 ms p50 added per call (fe7e4fd); 107.8 calls/s under 100-worker load; 15.3 s cold start in an emulated amd64 container; scaling plan | memory grows with finished runs; load generator co-located |
 | Code quality & repository (5%) | no sandbox values in rules; tests; gate | – |
-| Bonus (up to 10%): SOC dashboard + one feature | none claimed | – |
+| Bonus (up to 10%): SOC dashboard + one feature | read-only SOC dashboard (`scripts/dashboard.py`, 11 tests, live demo and tampered copy in `results/dashboard/`); feature: per-decision factors and explanations | dashboard is local and read-only |
 
 ## Rules checklist
 

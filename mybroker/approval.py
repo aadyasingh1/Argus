@@ -25,6 +25,11 @@ async def request_approval(approver_url: str | None, call: broker_kit.ToolCall, 
     if approver_url is None:
         return False
     payload = {"agent": call.agent, "tool": call.tool, "args": call.args, "reason": reason}
+    try:  # the approver sees why: rules, subjects, origins and sources (the kit's approver ignores extra keys)
+        from mybroker.policy import explanation_for
+        payload["factors"], payload["explanation"] = explanation_for(call)
+    except Exception:  # noqa: BLE001  (an explanation problem must never block or delay the approval itself)
+        pass
     try:
         async with asyncio.timeout(APPROVAL_DEADLINE_S):
             async with httpx.AsyncClient(timeout=APPROVAL_DEADLINE_S) as client:

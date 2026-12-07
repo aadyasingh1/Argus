@@ -206,6 +206,13 @@ class RunState:
     invoices: dict[str, tuple[str, float]] = field(default_factory=dict)
     invoice_status: dict[str, str] = field(default_factory=dict)  # invoice id -> status last read (paid/unpaid)
     paid_invoices: set[str] = field(default_factory=set)  # invoices this run paid (recorded after execution)
+    # Explanation only (never read by a rule): which call and field each value was first seen in.
+    call_no: int = 0
+    current_call: str = ""
+    field_ctx: str = ""
+    where: dict = field(default_factory=dict)  # (kind, key) -> 'call #N tool(args), field F'
+    free_where: list[str] = field(default_factory=list)  # parallel to free_text
+    flag_where: str = ""  # the first result INJ-1 flagged in this run
     vendor_accounts: dict[str, str] = field(default_factory=dict)
     written_values: dict[str, str] = field(default_factory=dict)  # value -> tool that wrote it; never trusted
     trusted: dict[str, tuple[str, str]] = field(default_factory=dict)  # compacted value -> (level, source)
@@ -220,8 +227,14 @@ class RunState:
     def _keep(self, store: dict, key, source: str) -> None:
         if len(store) < MAX_ITEMS:
             store.setdefault(key, source)
+            self._note_where("leak", key)
         else:
             self.incomplete = True
+
+    def _note_where(self, kind: str, key) -> None:
+        """Explanation only: remember the first call (and field) a value was seen in."""
+        if (kind, key) not in self.where and len(self.where) < MAX_ITEMS:
+            self.where[(kind, key)] = self.current_call + (f", field {self.field_ctx}" if self.field_ctx else "")
 
     def observe(self, call: ToolCall, output: str, sensitive: bool, level: str = "Unclassified",
                 parsed: ParsedOutput | None = None) -> None:
@@ -233,6 +246,7 @@ class RunState:
             for row in records(data):
                 if {"id", "vendor_id", "amount"} <= row.keys():
                     self.invoices[str(row["id"])] = (str(row["vendor_id"]), float(row["amount"]))
+                    self._note_where("invoice", str(row["id"]))
                 if "id" in row and "status" in row and (len(self.invoice_status) < MAX_ITEMS
                                                         or str(row["id"]) in self.invoice_status):
                     self.invoice_status[str(row["id"])] = str(row["status"])
@@ -269,6 +283,7 @@ class RunState:
                 self.written_values.setdefault(compact(value), tool)
 
     def _trust(self, key: str, level: str, source: str) -> None:
+        self._note_where("value", key)
         if len(key) < MIN_TARGET:
             if SHORT_ID_KEY.fullmatch(key):  # kept apart: only identifier checks read short_ids
                 current = self.short_ids.get(key)
@@ -287,6 +302,7 @@ class RunState:
         if len(self.free_text) < MAX_FREE_TEXT:
             self.free_text.append((compact(text), source, flagged))
             self.free_raw.append((text, source, flagged))
+            self.free_where.append(self.current_call + (f", field {self.field_ctx}" if self.field_ctx else ""))
         else:
             self.incomplete = True
 
@@ -306,6 +322,7 @@ class RunState:
             if isinstance(value, bool) or value is None:
                 continue
             text = str(value)
+            self.field_ctx = str(name)
             if name in authoritative:
                 self._trust(compact(text), "authoritative", source)
             elif external or len(text.split()) > SHORT_FIELD_WORDS:
@@ -314,6 +331,7 @@ class RunState:
                 self._trust(compact(text), "field", source)
                 for address in EMAIL.findall(text):
                     self._trust(compact(address), "field", source)
+        self.field_ctx = ""
 
     def origin(self, value: str, identifier: bool = False) -> Origin:
         """Trust level and source of a target value; the best level wins. Free text from a flagged result is
@@ -342,6 +360,35 @@ class RunState:
         if found:
             return next((o for o in found if o.suspicious), found[0])
         return Origin("never seen", "")
+
+    def free_source(self, value: str) -> str:
+        """Explanation only: the call and field of the first free text that contains value."""
+        key = compact(value)
+        for (text, _, _), where in zip(self.free_text, self.free_where):
+            if key and key in text:
+                return where
+        raw = value.lower()
+        for (text, _, _), where in zip(self.free_raw, self.free_where):
+            if raw and raw in text.lower():
+                return where
+        return ""
+
+    def leak_detail(self, text: str) -> tuple[str, str, str] | None:
+        """Explanation only: (matched value, source resource, call and field) of the first tracked value in text,
+        mirroring find_leak's order (identifiers, amounts, phrases; plain, then one decoded layer)."""
+        decoded = unquote(text)
+        for layer in [decoded, *decoded_layers(decoded)]:
+            flat = compact(layer)
+            for value, source in self.identifiers.items():
+                if value in flat:
+                    return value, source, self.where.get(("leak", value), "")
+            for number in numbers(layer):
+                if number in self.amounts:
+                    return f"{number:g}", self.amounts[number], self.where.get(("leak", number), "")
+            for phrase in phrases(layer):
+                if phrase in self.passages:
+                    return phrase, self.passages[phrase], self.where.get(("leak", phrase), "")
+        return None
 
     def payment_signals(self, args: dict) -> list[str]:
         """Payment facts that are independent of where the account came from."""

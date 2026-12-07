@@ -9,7 +9,7 @@ import yaml
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
-from mybroker import approval, explain, rules, tracking
+from mybroker import approval, explain, factors, rules, tracking
 from mybroker.audit import AuditLog
 
 approval.install()  # refuses to start if the approval deadline cannot be confirmed
@@ -24,12 +24,30 @@ def decide(call: ToolCall) -> Decision:
     state = tracking.state_for(call)
     if AUDIT.failed and (policy is None or call.action != "read" or rules.is_sensitive(call.resource, policy)):
         return Decision("BLOCK", "SYS-2: the audit log cannot be written, so risky actions are stopped")
-    decision = explain.adjust_for_trust(call, state, rules.evaluate(call, policy, state))
-    decision = rules.injection_escalation(call, policy, state, decision)
+    state.call_no += 1
+    state.current_call = factors.describe_call(state.call_no, call)
+    evaluated = rules.evaluate(call, policy, state)
+    trusted = explain.adjust_for_trust(call, state, evaluated)
+    decision = rules.injection_escalation(call, policy, state, trusted)
+    _explain(call, state, [*getattr(state, "last_decisions", []), evaluated, trusted], decision)
     explain.note_signals(state, decision.reason)  # lowers trust for the calls that follow, not this one
     if call.action == "write":
         state.note_written(call.tool, call.args)
     return explain.with_remediation(decision)
+
+
+def _explain(call: ToolCall, state: tracking.RunState, stages: list[Decision], final: Decision) -> None:
+    """Factors and a case-specific explanation for the audit record and the approver. Never affects the decision."""
+    try:
+        found = factors.build(call, state, stages, final)
+        state.last_factors = (call, found, factors.explanation(state.current_call, final.action, found))
+    except Exception as error:  # noqa: BLE001
+        state.last_factors = (call, [], f"{state.current_call}: explanation unavailable ({type(error).__name__})")
+
+
+def explanation_for(call: ToolCall) -> tuple[list[dict], str]:
+    entry = getattr(tracking.state_for(call), "last_factors", None)
+    return (entry[1], entry[2]) if entry and entry[0] is call else ([], "")
 
 
 def _hide_forbidden_documents(call: ToolCall, output: str, policy: dict) -> str:
@@ -60,6 +78,7 @@ def inspect(call: ToolCall, output: str) -> Inspection:
         markers = tracking.instruction_markers(output)
         if markers:
             state.injection_seen = True
+            state.flag_where = state.flag_where or state.current_call
             flag = f"INJ-1: the tool result contains instruction-like text ({', '.join(markers)})"
             explain.note_signals(state, flag)
             flag = explain.with_remediation(Decision("MONITOR", flag)).reason
@@ -81,7 +100,15 @@ def inspect(call: ToolCall, output: str) -> Inspection:
 
 def record(call: ToolCall, event: dict) -> None:
     state = tracking.state_for(call)
+    found, text = explanation_for(call)
+    if event.get("flag", "") and str(event.get("flag")).startswith("INJ-1"):
+        found = [*found, {"rule_id": "INJ-1", "signal": str(event["flag"]).split(explain.SEPARATOR)[0][:200],
+                          "subject": "this call's result", "origin": "instruction-like text", "source": state.current_call,
+                          "effect": f"result flagged (MONITOR); trust -{explain.TRUST_PENALTY['INJ-1']} for later writes"}]
+        text = (text + " " if text else "") + f"The result of {state.current_call} contained instruction-like text."
     AUDIT.append(call, event, {
+        "factors": found,
+        "explanation": text,
         "policy_ids": explain.policy_ids(event["reason"]),
         "remediation": explain.remediation(event["reason"]),
         "trust_score": explain.trust_score(state),

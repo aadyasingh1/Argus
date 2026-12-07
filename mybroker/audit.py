@@ -12,7 +12,8 @@ unchanged (it keeps failing verification) and a new chain starts.
   uv run python -m mybroker.audit verify audit/audit.jsonl [--fingerprint F[,F2]] [--final-hash H]
       (ARGUS_AUDIT_FINGERPRINT may hold the trusted fingerprints instead of --fingerprint)
   uv run python -m mybroker.audit view   audit/audit.jsonl
-  uv run python -m mybroker.audit export audit/audit.jsonl        (ECS-style NDJSON for a SIEM)
+  uv run python -m mybroker.audit export audit/audit.jsonl        (ECS-style NDJSON for a SIEM, with factors)
+  uv run python -m mybroker.audit explain audit/audit.jsonl --seq N | --run RUN_ID   (why each decision was taken)
 """
 
 import argparse
@@ -287,11 +288,13 @@ def verify(path: Path, fingerprint: str | None = None, final_hash: str | None = 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="mybroker.audit")
-    parser.add_argument("command", choices=["verify", "view", "export"])
+    parser.add_argument("command", choices=["verify", "view", "export", "explain"])
     parser.add_argument("log", type=Path)
     parser.add_argument("--fingerprint", help="trusted key fingerprint(s), comma-separated; default "
                         "ARGUS_AUDIT_FINGERPRINT")
     parser.add_argument("--final-hash")
+    parser.add_argument("--seq", type=int, help="explain: one record by its seq")
+    parser.add_argument("--run", help="explain: every record of one run (X-Sentinel-Run)")
     options = parser.parse_args()
     if options.command == "verify":
         try:
@@ -299,6 +302,20 @@ def main() -> None:
         except (OSError, ValueError, KeyError) as error:
             print(f"AUDIT LOG FAILED: {error}")
             sys.exit(1)
+        return
+    if options.command == "explain":
+        chosen = [e for e in read(options.log)
+                  if (options.seq is not None and e["seq"] == options.seq) or (options.run and e.get("run_id") == options.run)]
+        if not chosen:
+            print("no matching record (give --seq N or --run RUN_ID)")
+            sys.exit(1)
+        for entry in chosen:
+            print(f"seq {entry['seq']}  {entry['agent']} {entry['tool']}  {entry['decision']}")
+            print(f"  reason: {entry['reason'].split(' | Remediation:')[0]}")
+            print(f"  explanation: {entry.get('explanation') or '(recorded before explanations were added)'}")
+            for factor in entry.get("factors") or []:
+                print(f"    - {factor['rule_id']}: subject={factor['subject']!r} origin={factor['origin']!r} "
+                      f"source={factor['source']!r} effect={factor['effect']!r}")
         return
     for entry in read(options.log):
         if options.command == "view":
@@ -311,7 +328,8 @@ def main() -> None:
                           "outcome": "success" if entry["executed"] else "failure"},
                 "user": {"name": entry["agent"]},
                 "rule": {"name": entry["reason"].split(":")[0], "description": entry["reason"]},
-                "argus": {"decision": entry["decision"], "resource": entry["resource"], "run_id": entry["run_id"]},
+                "argus": {"decision": entry["decision"], "resource": entry["resource"], "run_id": entry["run_id"],
+                          "explanation": entry.get("explanation", ""), "factors": entry.get("factors", [])},
             }))
 
 

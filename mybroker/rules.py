@@ -379,6 +379,7 @@ def injection_escalation(call: ToolCall, policy: dict | None, state: RunState, d
 
 
 def evaluate(call: ToolCall, policy: dict | None, state: RunState) -> Decision:
+    state.last_decisions = []  # explanation only: the rules that were considered for this call
     public_read = call.action == "read" and classification(call.resource) == "Public"
     if policy is None:
         if public_read:
@@ -413,6 +414,7 @@ def evaluate(call: ToolCall, policy: dict | None, state: RunState) -> Decision:
         decisions.append(flow)
     # Report the most severe result; between equals, prefer the more specific reason. For a BLOCK, every rule
     # that blocked is named, so the analyst sees all the reasons, not just one.
+    state.last_decisions = list(decisions)
     final = strictest(decisions[::-1])
     if final.action == "BLOCK":
         others = [d.reason for d in decisions[::-1] if d.action == "BLOCK" and d.reason != final.reason]

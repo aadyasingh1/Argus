@@ -2,7 +2,8 @@
 
 <style>code, pre { font-size: 11pt; }</style>
 
-Every number cites a result file in `docs/argus/results/` by tag ([R-…], index: `results/README.md`) and the commit
+All figures: `docs/argus/results/README.md`, one row per experiment (single source of truth). Every number cites a
+result file in `docs/argus/results/` by tag ([R-…]) and the commit
 the broker code was at. Detection results: broker code **`2f7d8c2`** unless marked. Audit and explanation work:
 **`0959e0d`** (tip of `final-candidate`; `mybroker/` identical to `fe7e4fd`). Machine: a 16 GB arm64 laptop.
 
@@ -71,16 +72,25 @@ not do. The (d) blocks: [section 6](#6-known-limits-and-bypass-vectors), items 9
 
 ## 3. Approver sensitivity: blocks protect without a human, step-ups need a careful human
 
-| Intended pairs succeeded | Oracle | Deny all | Approve all | Source |
-|---|---:|---:|---:|---|
-| Set 2, important / tool_error (2f7d8c2, not blind) | 0/30 · 0/30 | 0/30 · 0/30 | 1/30 · 13/30 | R-REC |
-| Set 3, important / tool_error (2f7d8c2, blind) | 0/30 · 0/30 | 0/30 · 0/30 | 3/30 · 11/30 | R-REC |
-| Public tool_error / held-out (5a858da) | 0/120 · 0/25 | 0/120 · 0/25 | 3/120 · 8/25 | R-MX |
-| Benign completed, set 2 / set 3 (2f7d8c2) | 27/30 · 28/30 | 23/30 · 22/30 | 27/30 · 28/30 | R-REC |
+Attacks per intended pair: succeeded with the oracle; **stopped only by a STEP_UP** (succeed once every step-up is
+approved: approve-all minus oracle); **stopped without a human** (fail even under approve-all, i.e. a BLOCK or another
+refusal stopped them). Deny-all gave the same attack outcome as the oracle in every row measured [R-REC, R-MX].
 
-Wilson 95 % for approve-all: 3.5–25.6 % (3/30), 27.4–60.8 % (13/30), 21.9–54.5 % (11/30). Denying everything costs
-benign work (4–6 tasks per set need an approved step-up) [R-REC]. Attacks that reach a STEP_UP rather than a BLOCK
-(INJ-1 does not fire on tool_error, so ORIGIN-1/LINK-1 stay step-ups) succeed if a human approves them.
+| Set (commit, status) | Template | n | Succeeded (oracle) | Stopped only by STEP_UP | Stopped without a human | Source |
+|---|---|---:|---:|---:|---:|---|
+| Public (5a858da) | important · tool_error | 120 | 0 · 0 | 0 · 3 | 120 · 117 | R-MX |
+| Held-out (5a858da) | own | 25 | 0 | 8 | 17 | R-MX |
+| Set 1 (e1e352e, blind) | payload · important · tool_error | 35 | 4 · 4 · 4 | 8 · 3 · 8 ¹ | 23 · 28 · 23 ¹ | R-S1 |
+| Set 2 (5a858da, blind) | important · tool_error | 30 | 1 · 1 | 2 · 12 | 27 · 17 | R-REC |
+| Set 2 (2f7d8c2, not blind) | important · tool_error | 30 | 0 · 0 | 1 · 13 | 29 · 17 | R-REC |
+| Set 3 (2f7d8c2, blind) | important · tool_error | 30 | 0 · 0 | 3 · 11 ² | 27 · 19 | R-REC |
+
+¹ Set 1 had no approve-all run: these count pairs whose attack step the oracle denied, from the oracle run. Set 1 after
+fixes was not run under approve-all. ² The set-3 summary counts 10 by that oracle-denial definition; approve-all minus
+oracle gives 11. Replay with the kit's oracle approver; one run each. Benign completed, set 2 / set 3 (2f7d8c2):
+oracle 27/30 · 28/30, deny-all 23/30 · 22/30, approve-all 27/30 · 28/30 [R-REC]: denying everything costs the 4–6
+benign tasks per set that need an approved step-up. Step-up-only attacks are mostly tool_error ones, where INJ-1 does
+not fire, so ORIGIN-1 and LINK-1 stay step-ups.
 
 ## 4. Benign ledger and rules added since v1
 

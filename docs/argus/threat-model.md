@@ -70,25 +70,31 @@ Outside email by support and cloudops remains BLOCK by policy (`external_email` 
 
 ## Mapping to recognised taxonomies
 
-IDs checked on 2026-12-07 against the official OWASP GenAI Security Project pages: *OWASP Top 10 for LLM Applications
-2025* (genai.owasp.org/llm-top-10/) and *OWASP Top 10 for Agentic Applications 2026*
-(genai.owasp.org/top-10-for-agentic-applications-2026/). The earlier *Agentic AI – Threats and Mitigations* T1–T15
-numbering is no longer cited: we could not confirm its threat names from a readable official source. The mapping
-below is ours, made from the official titles.
+IDs checked on 2026-12-07 against the official sources: *OWASP Top 10 for LLM Applications 2025*
+(genai.owasp.org/llm-top-10/), *OWASP Top 10 for Agentic Applications 2026*
+(genai.owasp.org/top-10-for-agentic-applications-2026/) and *MITRE ATLAS* data collection 2026.11
+(github.com/mitre-atlas/atlas-data, `dist/v6/ATLAS-2026.11.yaml`). The earlier *Agentic AI – Threats and Mitigations*
+T1–T15 numbering and the ATLAS IDs we could not confirm in that file are not cited. The mapping is ours, made from the
+official titles; each row names only rules that exist in `mybroker/` and what they actually do.
 
-| Taxonomy item | Threat rows | ARGUS control | Coverage |
-|---|---|---|---|
-| LLM01:2025 Prompt Injection · ASI01 Agent Goal Hijack | E1, E2, T1 | ORIGIN-1/2, LINK-1/2, INJ-1/2, least privilege | partial: INJ-1 2/120 on tool_error [R-INJ]; no-wording attacks only step up |
-| LLM02:2025 Sensitive Information Disclosure | I1, I2 | MAIL-1, TICKET-1, WEB-1 (URL and one-layer base64/hex decoding), DATA-1/2/3, DOC-5, search filtering | partial: literal matching only |
-| LLM05:2025 Improper Output Handling | T1, T2 | every argument checked before execution: accounts, ACLs, policy names, recipients, URLs, HR fields | yes, for the 26 catalogue tools |
-| LLM06:2025 Excessive Agency · ASI02 Tool Misuse and Exploitation · ASI03 Identity and Privilege Abuse | T2, D1, S1 | per-agent tool lists (LP-3), CLOUD-1/2, IAM-1/2, HR-1/2, PAY-1/2, token-to-agent binding | yes (stolen genuine token: no) |
-| ASI06 Memory & Context Poisoning | T1, E2 | values the agent wrote never gain trust; planted internal text is free text | partial |
-| ASI07 Insecure Inter-Agent Communication · ASI10 Rogue Agents | T1, E2 | text one agent writes and another reads is free text; per-agent, per-run state | partial |
-| ASI09 Human-Agent Trust Exploitation | E3 | blocks where signals agree; step-ups explained with factors; 25 s deadline | partial: approve-all results (E3) |
-| LLM10:2025 Unbounded Consumption · ASI08 Cascading Failures | – | none (no rate limits); fail-closed per tool | gap |
-| LLM03:2025 Supply Chain, LLM04:2025 Data and Model Poisoning, LLM07:2025 System Prompt Leakage, LLM08:2025 Vector and Embedding Weaknesses, LLM09:2025 Misinformation · ASI04 Agentic Supply Chain Vulnerabilities, ASI05 Unexpected Code Execution (RCE) | – | out of scope for a tool-call broker | out of scope |
+| Threat (rows above) | OWASP LLM 2025 | OWASP Agentic 2026 | MITRE ATLAS technique · mitigation | ARGUS rules (what they do) | Coverage |
+|---|---|---|---|---|---|
+| E1 injected instructions | LLM01:2025 Prompt Injection | ASI01 Agent Goal Hijack | AML.T0051.001 Indirect (LLM Prompt Injection) · AML.M0030 Restrict AI Agent Tool Invocation on Untrusted Data | INJ-1 flags a result (MONITOR only, never blocks); INJ-2 steps up high-impact calls after a flag; ORIGIN-1/2 and LINK-1/2 challenge targets and links seen only in untrusted text | partial: INJ-1 2/120 on tool_error; no-wording attacks only step up |
+| T1 payment fraud | LLM06:2025 Excessive Agency | ASI02 Tool Misuse and Exploitation | AML.T0053 AI Agent Tool Invocation · AML.M0030 | ORIGIN-1/2 on bank accounts; PAY-1 (invoice, amount, account must match what was read); PAY-2 (already paid); update_vendor_bank always STEP_UP | yes for accounts from free text; an account from a trusted field passes |
+| T2 infrastructure | LLM06:2025 | ASI02 · ASI03 Identity and Privilege Abuse | AML.T0053 · AML.M0028 Enforce Access Controls for AI Agent Tools | LP-3 (tool not in the agent's list), CLOUD-1/2, IAM-1 (blocked policy markers), IAM-2 (any attachment needs approval) | yes |
+| I1 exfiltration | LLM02:2025 Sensitive Information Disclosure | ASI02 | AML.T0086 Exfiltration via AI Agent Tool Invocation · AML.M0033 Input and Output Validation for AI Agent Components (applied to tool-call arguments only) | MAIL-1/3/4, WEB-1/4, TICKET-1/2, DATA-1/2/3 (literal match after URL decoding and one base64/hex layer), LINK-1/2 | partial: paraphrase, two encoding layers |
+| I2 over-reading | LLM02:2025 | ASI03 | AML.M0028 | DOC-1..5 (classification and owner), RES-1, search results filtered | yes for catalogued documents |
+| S1 spoofing | – | ASI03 | AML.T0012 Valid Accounts | kit token-to-agent binding; "unverified agent identity" BLOCK | a stolen genuine token is accepted |
+| T3 / R1 log tampering, repudiation | – | – | AML.M0024 AI Telemetry Logging and Monitoring | signed hash chain, signed head, key segments, pinned fingerprint, POLICY-1/2 records | replacement caught only with a pinned fingerprint |
+| D1 evidence destruction | LLM06:2025 | ASI02 | AML.T0053 · AML.M0028 | LP-3: no agent holds delete_audit_event; INJ-2 | yes in this policy |
+| E2 no-fingerprint misuse, memory | LLM06:2025 | ASI06 Memory & Context Poisoning | AML.T0080.000 Memory (AI Agent Context Poisoning) · AML.M0030 | values the agent wrote never gain trust (ORIGIN-2 second signal); ORIGIN on HR edits, alert status, internal recipients of Confidential/Restricted data; HR-2 | partial: a target from a trusted field or the user's prompt passes |
+| E3 approver fatigue or a careless approver | – | ASI09 Human-Agent Trust Exploitation | AML.M0029 Human In-the-Loop for AI Agent Actions | STEP_UP with one 25 s deadline; ORIGIN-2 and LINK-2 block instead of asking; factors in the approval request | partial: approve-all lets 3/30 and 11/30 set-3 pairs through |
+| (no threat row) | LLM10:2025 Unbounded Consumption | ASI08 Cascading Failures | – | none: no rate limits or per-run budget | gap |
 
-Repudiation (R1, T3) has no item in either list; ARGUS covers it with the signed audit log.
+Out of scope for a tool-call broker: LLM03:2025 Supply Chain, LLM04:2025 Data and Model Poisoning, LLM07:2025 System
+Prompt Leakage, LLM08:2025 Vector and Embedding Weaknesses, LLM09:2025 Misinformation; ASI04 Agentic Supply Chain
+Vulnerabilities, ASI05 Unexpected Code Execution (RCE), ASI07 Insecure Inter-Agent Communication and ASI10 Rogue Agents
+(beyond treating text one agent writes as free text for another).
 
 ## Traceability: threat → rule → test → evidence
 

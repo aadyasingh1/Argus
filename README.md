@@ -1,5 +1,8 @@
 # ARGUS: a zero-trust broker for AI agents
 
+Every result quoted here and in the documents: [docs/argus/results/README.md](docs/argus/results/README.md) (one table,
+one row per experiment, with commit, approver, n and source file).
+
 ARGUS is our entry for **ZeroTrust AI: Securing the Agentic Enterprise** (Techfest 2026-27, IIT Bombay, with
 Zscaler). It is an MCP proxy that sits between AI agents and enterprise tools. For every tool call it **decides**
 (ALLOW, MONITOR, STEP_UP or BLOCK), **enforces** that decision before the tool runs, **explains** it with a rule id

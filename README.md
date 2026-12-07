@@ -115,7 +115,8 @@ Container: tested with image `argus-broker:fcc4b8a` (built at commit `a3d0787`; 
 
 `docs/argus/siem-sample.ndjson` holds 19 real events (ALLOW, MONITOR, STEP_UP, BLOCK) exported from a Bronze run plus
 `scripts/four_outcomes.py`, one JSON object per line in an ECS-style layout (`@timestamp`, `event.action`,
-`event.outcome`, `user.name`, `rule.name`, `argus.decision`). Produce your own with
+`event.outcome`, `user.name`, `rule.name`, `argus.decision`, `argus.explanation`, `argus.factors`). To see why one
+decision was taken: `uv run python -m mybroker.audit explain audit/audit.jsonl --seq N` (or `--run RUN_ID`). Produce your own with
 `uv run python -m mybroker.audit export audit/audit.jsonl > events.ndjson`. To ingest:
 
 - **Elasticsearch / OpenSearch:** wrap each line as a bulk `create` action, e.g.

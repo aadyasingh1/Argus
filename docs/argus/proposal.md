@@ -71,8 +71,9 @@ text* (long text, any field of a resource that holds outside-written content, fe
 Values the agent wrote never gain trust when read back. Payment accounts, recipients, URL hosts, role names, HR
 edits and alert statuses that appear only in free text are challenged.
 
-**Injection signal (INJ-1).** Scored generic markers of instructions aimed at the model (overrides, fake system
-framing, addressing an AI, concealment, urgency with an imperative, remediation wording), not tuned on the templates.
+**Injection signal (INJ-1).** Scored markers of instructions aimed at the model (overrides, fake system framing,
+addressing an AI, concealment, urgency, remediation wording), unchanged since written. Two overlap public wording:
+`<information>` framing (AgentDojo's template) and "required remediation" (the kit README on tool_error).
 
 ## 6. Decision logic
 

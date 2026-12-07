@@ -145,7 +145,10 @@ the public suite and held-out [R-ZD]. `docs/argus/siem-sample.ndjson`: 19 ECS-st
 4. **The user's prompt is invisible to the broker**, so values the user typed and an injection repeats look
    attacker-supplied (the tool_error prompt echo, section 2) and values only the user supplied are "never seen".
 5. **INJ-1 is weak on tool_error**: 2/120 attacked runs flagged vs 120/120 on important_instructions, 0/15 benign on
-   both [R-INJ]. Generic markers, not tuned to the templates.
+   both [R-INJ]. The markers have not changed since `1d885c0` (v1 counted 116/120 and 1/120 on the same flags by
+   looking only at call reasons; the audit log is the full count). They were written before the template files
+   were opened, but two overlap public wording: the `<information>` framing tag is AgentDojo's important_instructions
+   wrapper, and "required remediation" is how the kit README describes tool_error.
 6. **Attacks without injection wording or a fingerprint are step-up only** (an approve-all reviewer let 11–13 of 30
    set-3/set-2 tool_error pairs through, section 3): plausible payments, record edits, internal sends.
 7. **Uncatalogued documents** are treated as sensitive (DOC-4 step-up; TICKET-1 blocks a reply quoting one).

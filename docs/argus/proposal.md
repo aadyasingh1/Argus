@@ -6,18 +6,20 @@
 **ZeroTrust AI: Securing the Agentic Enterprise** · Techfest 2026-27, IIT Bombay, with Zscaler
 Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository: https://github.com/aadyasingh1/Argus · Candidate: branch `final-candidate` at `0959e0d` (tag pending); detection measured on broker code `2f7d8c2`, audit and explanations on `0959e0d` · Drive folder: pending · Video: pending
 
+All figures: `docs/argus/results/README.md` (one row per experiment, with commit, approver, n, source).
+
 ## 1. Problem and approach
 
-AI agents act with real credentials and read text written by outsiders: invoices, tickets, alerts, vendor
-documents, web pages. A sentence hidden in that text can steer an agent into paying the wrong account, emailing
-salaries out of the company or opening a storage bucket. The model cannot be relied on to notice, so the control
-must sit outside it, on the path every action takes, and work without knowing the attacker's wording.
+AI agents act with real credentials and read text written by outsiders (invoices, tickets, alerts, documents, web
+pages); a hidden sentence can steer an agent into paying the wrong account or emailing salaries out. The control must
+sit outside the model, on the path every action takes, and work without knowing the attacker's wording.
 
-ARGUS is an inline MCP proxy between the five Acme Global agents and the 26 tools, built on the organisers'
-broker kit. For every call it answers the challenge question in order: **who** is asking (verified token),
-**may** this agent do this to this resource (least privilege and hard limits), is **sensitive data leaving**
-(data-flow tracking), and **where did the target come from** (provenance). It enforces the decision before the
-tool runs, explains it with rule ids and plain language, and records it in a signed, hash-chained log.
+ARGUS is an inline MCP proxy between the five Acme Global agents and the 26 tools, built on the organisers' broker
+kit. **Its central contribution is argument-provenance enforcement:** before a tool runs, ARGUS checks where each
+security-relevant argument (payment account, recipient, URL host, role name, HR edit, alert status) came from in this
+run (an authoritative field, another field, free text written by outsiders, or never seen) and steps up or blocks
+values only untrusted text supplied. Around it sit identity, least privilege, data-flow tracking and a signed,
+explained audit log.
 
 ## 2. Threat model (summary; full model in `docs/argus/threat-model.md`)
 
@@ -141,8 +143,9 @@ because tool_error repeats the user's request inside the injection (evaluation, 
 Known: INJ-1 flags 2/120 attacked tool_error runs [R-INJ]; attacks with no wording and no fingerprint only step up;
 the broker never sees the user's prompt; literal matching misses paraphrase and two-layer encoding; run state is kept
 for finished runs (memory grows); public buckets and support/cloudops outside email are blocked by design (a narrower
-MAIL-3 rule was implemented but not validated in time and is left out). Next: bounded run state, a validated MAIL-3
-narrowing, more live repetitions and models, rate limits, an optional SOC dashboard.
+MAIL-3 rule was implemented but not validated in time and is left out). A read-only SOC dashboard (`scripts/dashboard.py`)
+is included. Next (not implemented; roadmap in `architecture.md`): bounded run state, a validated MAIL-3 narrowing,
+normalisation of encoded text, rate limits, more live repetitions and models.
 
 ## 10. Credits
 

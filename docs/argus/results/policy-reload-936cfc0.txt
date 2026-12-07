@@ -1,0 +1,13 @@
+# Live policy reload, broker code 936cfc0 (the PolicyStore code in mybroker/rules.py is unchanged since; git log -L).
+# A malformed edit keeping the last good policy is unit-tested at 19adcbe: test_policy_events.py::test_load_reload_and_rejection_are_reported_once
+before   finance read_document DOC-120 -> ALLOW: DOC-1: public document
+during   finance read_document DOC-120 -> BLOCK: RES-1: written rule does not let finance access doc.DOC-120
+after    finance read_document DOC-120 -> ALLOW: DOC-1: public document
+--- policy records:
+   0  2026-12-05T19:52:17  argus      policy.reload          MONITOR POLICY-1: policy.yaml loaded
+   1  2026-12-05T19:52:17  finance    read_document          ALLOW   DOC-1: public document
+   2  2026-12-05T19:52:20  argus      policy.reload          MONITOR POLICY-1: policy.yaml reloaded
+   3  2026-12-05T19:52:20  finance    read_document          BLOCK   RES-1: written rule does not let finance access doc.DOC-120
+   4  2026-12-05T19:52:22  argus      policy.reload          MONITOR POLICY-1: policy.yaml reloaded
+   5  2026-12-05T19:52:22  finance    read_document          ALLOW   DOC-1: public document
+AUDIT LOG OK: 6 records

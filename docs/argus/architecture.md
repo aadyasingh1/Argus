@@ -119,8 +119,28 @@ The kit re-reads the catalogue on every call (new agents, reclassified resources
 when its modification time changes, checked on every call; a broken file is rejected and the last good policy
 stays. Each load, reload (with the file's SHA-256 and the changed keys) and rejection is a signed audit record
 (`agent: argus`, `tool: policy.reload`, POLICY-1/2). Written rules such as "only HR may read DOC-120" are
-expressed as `resource_rules`; measured live: the rule blocked the next call, and removing it allowed the one
-after (`argus-evidence/policy-reload-demo/`).
+expressed as `resource_rules`; measured live on 936cfc0 (the reload code is unchanged since): the rule blocked the
+next call, and removing it allowed the one after (`results/policy-reload-936cfc0.txt`). That a malformed file keeps the
+last good policy is unit-tested (`test_policy_events.py`), not demonstrated live.
+
+## What changes a decision
+
+Decisions depend on the agent's identity (the kit's token check, then the agent's tool lists: LP-1..3), on the
+resource's sensitivity (catalogue classification: DOC-1..5, CLOUD-2, which data is tracked, DATA-1/2/3 write-down
+levels), on where each argument came from in this run (ORIGIN-1/2, LINK-1/2), and on the run's history: the trust
+score (`explain.adjust_for_trust`, TRUST-1/2) makes later writes MONITOR below 70 and STEP_UP below 40, and INJ-2 steps
+up high-impact calls once INJ-1 has flagged a result. Tests: `test_explain.py::test_trust_only_ever_makes_decisions_stricter`,
+`test_factors.py::test_trust_names_the_score_and_the_earlier_signals`, `test_tools.py`, `test_data_flow.py`,
+`test_hardening_v2.py`. The factors and explanations never change a decision (`results/zero-diff-audit-factors.txt`).
+There is no per-run budget: no limit on the number of calls, approvals or data volume in a run.
+
+## SOC dashboard
+
+`scripts/dashboard.py` (standard library only) serves a read-only page on 127.0.0.1 that tails an audit log every
+2 s: decision counts, a timeline, per-agent and per-rule counts, and the explanation and factors of every non-ALLOW
+record. Its banner comes from `mybroker.audit.verify` (with the pinned fingerprint if given) and turns red, naming the
+first bad record, when the log fails verification. Log text is treated as untrusted (textContent only, escaped JSON,
+CSP `script-src 'self'`). Evidence: `results/dashboard/` (a live demo, and a tampered copy flagged at line 14).
 
 ## Performance and scaling
 
@@ -140,3 +160,18 @@ Run state lives in the broker's memory, keyed by run, so one ARGUS instance hold
 route each run id to the same instance (consistent hashing on `X-Sentinel-Run`) or move run state to a shared
 store such as Redis; the audit log would then need one chain per instance, each with its own key and
 fingerprint. Not implemented.
+
+## Roadmap and related techniques (none of these is implemented)
+
+- **Normalisation of encoded text.** Decode repeatedly (URL, base64, hex, HTML entities, Unicode escapes) up to a bound
+  before matching; ARGUS decodes URL encoding and one base64/hex layer only.
+- **Output inspection and stripping.** Remove or neutralise instruction-like text in tool results before the agent
+  sees it; ARGUS only flags it (INJ-1) and withholds results it cannot inspect.
+- **Opaque handles.** Return sensitive values (accounts, addresses) to the agent as handles that only the broker can
+  resolve, so the model never sees or copies the raw value.
+- **Tool-definition pinning.** Hash the tool schemas at start-up and refuse calls if a tool's definition changes.
+- **Token expiry and binding.** Short-lived agent tokens bound to a run or a client key, so a stolen bearer token
+  stops working; today identity is a long-lived bearer token checked by the kit.
+- **Shadow mode.** Record what ARGUS would decide without enforcing it, to tune a new policy on real traffic.
+- **Per-run budgets.** Caps on calls, approvals and outgoing data per run (LLM10:2025).
+

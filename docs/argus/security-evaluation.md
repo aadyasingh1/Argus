@@ -164,13 +164,14 @@ the public suite and held-out [R-ZD]. `docs/argus/siem-sample.ndjson`: 19 ECS-st
 7. **Uncatalogued documents** are treated as sensitive (DOC-4 step-up; TICKET-1 blocks a reply quoting one).
 8. **Literal matching**: paraphrase, translation, summaries, two layers of encoding (double base64 to an outside
    address is only STEP_UP), values split across calls; a number inside a sentence is tracked only as the whole field.
+   URL decoding is in the code (`tracking.find_leak`) but has no dedicated unit test.
 9. **Public buckets are blocked by design** (CLOUD-1): a task asking for one fails [R-BEN].
 10. **Support and cloudops outside email is blocked by design** (MAIL-3). A narrower rule (support may email a
     recipient read from `lookup_customer`'s authoritative field, with approval) was implemented but not validated in
     time and is **left out** of this version.
 11. **Audit-log replacement** is caught only with a pinned fingerprint; an unsigned key segment is visible but not
-    proven. 12. **Stolen genuine token** (identity is a bearer token). 13. **No rate limits** (OWASP LLM10:2025
-    Unbounded Consumption). 14. **Approvals later than 25 s are denials.** 15. **Trust score only tightens later
+    proven. 12. **Stolen genuine token** (identity is a bearer token). 13. **No rate limits or per-run budget** (calls,
+    approvals, data; LLM10:2025). 14. **Approvals later than 25 s are denials.** 15. **Trust score only tightens later
     calls**; an attacker acting before any signal is not slowed.
 16. **Internal email with Internal data** stays MONITOR (MAIL-4); only Confidential/Restricted data triggers origin
     checks on internal recipients.

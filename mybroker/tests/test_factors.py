@@ -133,3 +133,18 @@ def test_doc_names_the_document(session):
 def test_allow_has_no_factors_and_a_plain_explanation(session):
     d, found, text = run(session, "finance", "list_invoices", {})
     assert d.action == "ALLOW" and found == [] and text == "call #1 list_invoices(): ALLOW; no rule raised a concern."
+
+
+def test_recorded_explanation_follows_the_recorded_decision(session, tmp_path, monkeypatch):
+    from mybroker.audit import AuditLog, read as read_log
+    monkeypatch.setattr(argus, "AUDIT", AuditLog(str(tmp_path / "audit.jsonl")))
+    call = make_call("hr", "read_document", {"doc_id": "DOC-T1"}, session)
+    argus.decide(call)
+    inspection = argus.inspect(call, FLAGGED_DOC)
+    argus.record(call, {"decision": "MONITOR", "reason": inspection.flag, "executed": True, "flag": inspection.flag})
+    unverified = make_call("hr", "send_email", {"to": "x@acmeglobal.example"}, {})
+    argus.record(unverified, {"decision": "BLOCK", "reason": "unverified agent identity", "executed": False,
+                              "claimed_agent": "finance"})
+    first, second = read_log(tmp_path / "audit.jsonl")[-2:]
+    assert first["explanation"].startswith("call #1 read_document(DOC-T1): MONITOR.") and "INJ-1" in first["explanation"]
+    assert second["explanation"].startswith("send_email: BLOCK. The bearer token did not match")

@@ -103,9 +103,14 @@ def record(call: ToolCall, event: dict) -> None:
     found, text = explanation_for(call)
     if event.get("flag", "") and str(event.get("flag")).startswith("INJ-1"):
         found = [*found, {"rule_id": "INJ-1", "signal": str(event["flag"]).split(explain.SEPARATOR)[0][:200],
-                          "subject": "this call's result", "origin": "instruction-like text", "source": state.current_call,
+                          "subject": f"the result of {state.current_call}", "origin": "instruction-like text",
+                          "source": state.current_call,
                           "effect": f"result flagged (MONITOR); trust -{explain.TRUST_PENALTY['INJ-1']} for later writes"}]
-        text = (text + " " if text else "") + f"The result of {state.current_call} contained instruction-like text."
+    if text:  # describe the decision actually recorded (the kit applies INJ-1's MONITOR flag after decide)
+        text = factors.explanation(state.current_call, event["decision"], found)
+    elif event.get("reason") == "unverified agent identity":
+        text = (f"{call.tool}: BLOCK. The bearer token did not match the claimed agent "
+                f"({event.get('claimed_agent') or 'none'}), so the call was refused before any policy rule ran.")
     AUDIT.append(call, event, {
         "factors": found,
         "explanation": text,

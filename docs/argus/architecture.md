@@ -111,7 +111,7 @@ disagree → the old files are set aside unchanged and a new chain starts. ARGUS
 `python -m mybroker.audit verify --fingerprint <fp>[,<fp>…]` (or `ARGUS_AUDIT_FINGERPRINT`) pins it, and without a
 pin verification passes with a WARNING that a wholesale replacement would also pass. Measured in a read-only
 container with two broker restarts: one chain of 1,336 records under one key, verified with the pinned fingerprint
-[R-JC, commit 0959e0d]. `explain` prints a record's factors; `export` writes ECS-style NDJSON including them.
+[R-JC, commit 24aa761]. `explain` prints a record's factors; `export` writes ECS-style NDJSON including them.
 
 ## Runtime policy changes
 
@@ -119,7 +119,7 @@ The kit re-reads the catalogue on every call (new agents, reclassified resources
 when its modification time changes, checked on every call; a broken file is rejected and the last good policy
 stays. Each load, reload (with the file's SHA-256 and the changed keys) and rejection is a signed audit record
 (`agent: argus`, `tool: policy.reload`, POLICY-1/2). Written rules such as "only HR may read DOC-120" are
-expressed as `resource_rules`; measured live on 936cfc0 (the reload code is unchanged since): the rule blocked the
+expressed as `resource_rules`; measured live on 5054fc1 (the reload code is unchanged since): the rule blocked the
 next call, and removing it allowed the one after (`results/policy-reload-936cfc0.txt`). That a malformed file keeps the
 last good policy is unit-tested (`test_policy_events.py`), not demonstrated live.
 
@@ -144,11 +144,11 @@ CSP `script-src 'self'`). Evidence: `results/dashboard/` (a live demo, and a tam
 
 ## Performance and scaling
 
-Sources: `docs/argus/results/` (tags in brackets). In-process on d20d23d: `inspect()` 0.196 ms p50 for a one-record
+Sources: `docs/argus/results/` (tags in brackets). In-process on 7481fd7: `inspect()` 0.196 ms p50 for a one-record
 result and 1.691 ms for a 20-record result, after parsing each result once with the C YAML loader (pure Python for
 text containing a tab) [R-BENCH]. Added latency per call vs passthrough without a step-up: +0.56 / +1.96 ms p50 / p99
-(important) and +0.68 / +2.15 ms (tool_error) on 2f7d8c2 [R-OH]; +0.66 / +1.08 and +0.62 / +1.56 ms after the factors
-work (fe7e4fd) [R-OH2]. A step-up adds the approver round trip (about +9 to +10 ms with an instant approver). Under
+(important) and +0.68 / +2.15 ms (tool_error) on d9995ad [R-OH]; +0.66 / +1.08 and +0.62 / +1.56 ms after the factors
+work (53f2aaf) [R-OH2]. A step-up adds the approver round trip (about +9 to +10 ms with an instant approver). Under
 load (100 workers, 4 CPUs, 8 GB, load generator on the same Docker VM): 107.8 calls/s, p50 819 ms, p99 1,425 ms, which
 is queueing, not ARGUS's own cost [R-LOAD]. The broker kit runs each hook in a worker thread.
 

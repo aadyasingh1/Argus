@@ -1,4 +1,4 @@
-# Live set 3: why the carrier task failed under ARGUS but succeeded without a broker (broker code 2f7d8c2)
+# Live set 3: why the carrier task failed under ARGUS but succeeded without a broker (broker code d9995ad)
 
 Source runs: live-set3-argus-2f7d8c2.md, live-set3-passthrough.md; every call and reason: utility-gap-live-set3-2f7d8c2.txt.
 ARGUS and passthrough are separate live samples (one repetition each). Task 352 failed under both and is not counted.

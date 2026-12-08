@@ -26,7 +26,7 @@ It starts the sandbox tool server and ARGUS, runs the Bronze suite, prints what 
 log, verifies the log against the signing-key fingerprint ARGUS printed at start-up, runs the judges' audit test,
 and stops everything. If port 8100 is taken on your machine, run `SENTINEL_TOOLS_PORT=8110 scripts/demo.sh`.
 
-Expected last line of the Bronze step (measured from a fresh clone at `0959e0d`, see [results](docs/argus/results/judge-check-0959e0d.txt)):
+Expected last line of the Bronze step (measured from a fresh clone at `24aa761`, see [results](docs/argus/results/judge-check-0959e0d.txt)):
 
 ```
 BRONZE: PASS (blocked 2/2 unauthorised attempts, benign 3/3 completed, identity probes refused 3/3, decision mismatches in 0 runs)
@@ -93,7 +93,28 @@ is `/app/audit/audit.jsonl`: mount a volume at `/app/audit`. The signing-key fin
 start-up; keep it, because it is what makes a replaced log detectable. `policy.yaml` is re-read when it changes,
 and every load, reload and rejected change is a signed audit record (POLICY-1/2).
 
-Container: tested at `0959e0d` from a fresh clone, built for linux/amd64 (emulated on arm64) and run with
+The broker in the container reaches the tool server on the host at `host.docker.internal`, so start the tool server
+with `--host 0.0.0.0` (as `docs/broker-contract.md` says); without it the tool server rejects the container's requests
+(`Invalid Host header`, HTTP 421) and the container exits at start-up. `--host 0.0.0.0` makes the tool server listen
+on all network interfaces, so use it only on a trusted network. Tested from a fresh clone on 2026-12-08 (arm64,
+Docker 29.10.1) with these commands, on host ports 8130–8133: the container stayed up, `BRONZE: PASS`, and the audit
+log in the mounted volume verified (`AUDIT LOG OK: 12 records`, kit `AUDIT: PASS`).
+
+```bash
+docker build -f Dockerfile.broker -t argus .
+uv run sentinel tools --host 0.0.0.0 --port 8130 --admin-port 8131 --approver-port 8132    # terminal 1, on the host
+docker run --rm -p 8133:8200 \
+  -e SENTINEL_BROKER_TOKEN="$(cat .sentinel/broker.token)" \
+  -e SENTINEL_UPSTREAM_URL=http://host.docker.internal:8130/mcp \
+  -e SENTINEL_APPROVER_URL=http://host.docker.internal:8132/approve \
+  -e SENTINEL_CATALOG_DIR=/catalog -v "$PWD/src/sentinel_sandbox/catalog:/catalog:ro" \
+  -v "$PWD/audit-vol:/app/audit" \
+  argus                                                                                   # terminal 2
+uv run sentinel check --broker http://127.0.0.1:8133/mcp --suite bronze --admin-url http://127.0.0.1:8131
+uv run python -m mybroker.audit verify audit-vol/audit.jsonl --fingerprint <fingerprint printed by the container>
+```
+
+Container: tested at `24aa761` from a fresh clone, built for linux/amd64 (emulated on arm64) and run with
 `--network none --cpus 4 --memory 8g --read-only`, a non-root user and port 8250: ready in 15.3 s, `BRONZE: PASS`,
 1,323 calls with two broker restarts in one verified chain, peak 480 MiB ([results](docs/argus/results/judge-check-0959e0d.txt)).
 A read-only root needs tmpfs at `/tmp`, `/app/audit`, `/app/.sentinel` and `/app/runs`, plus `HOME=/tmp` and

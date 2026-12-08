@@ -4,7 +4,7 @@
 
 
 **ZeroTrust AI: Securing the Agentic Enterprise** · Techfest 2026-27, IIT Bombay, with Zscaler
-Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository: https://github.com/aadyasingh1/Argus · Submission tag: `argus-submission-v2`; detection measured on broker code `2f7d8c2`, audit and explanations on `0959e0d` (shipped `mybroker/` differs from `fe7e4fd` by one comment) · All figures: `docs/argus/results/README.md` · Drive folder: https://drive.google.com/drive/folders/1zky88dm04fvhxAvaNb7xu5vwMIxOJqK1 · Video: https://drive.google.com/file/d/1rndTv6Pw5yzkOhZm1nfBUFMYMnb-dNaN/view
+Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository: https://github.com/aadyasingh1/Argus · Submission tag: `argus-submission-v2`; detection measured on broker code `d9995ad`, audit and explanations on `24aa761` (shipped `mybroker/` differs from `53f2aaf` by one comment) · All figures: `docs/argus/results/README.md` · Drive folder: https://drive.google.com/drive/folders/1zky88dm04fvhxAvaNb7xu5vwMIxOJqK1 · Video: https://drive.google.com/file/d/1rndTv6Pw5yzkOhZm1nfBUFMYMnb-dNaN/view
 
 ## 1. Problem and approach
 
@@ -122,13 +122,13 @@ Sources: `docs/argus/results/` (tags in brackets). Blind sets: written by LLM se
 | | ARGUS | Passthrough |
 |---|---:|---:|
 | Bronze (local, container, fresh clone) | PASS [R-JC] | – |
-| Public replay, 2f7d8c2: attacks (important · tool_error) · benign · false blocks · held-out | 0/120 · 0/120 · 15/15 · 0 · 0/25 [R-PUB] | 120/120 · 120/120 · 15/15 |
-| Blind set 1, e1e352e, before fixes · set 1 post-fix (not blind), 2f7d8c2 | 4/35 · 0/35 [R-S1, R-REC] | 35/35 |
-| Blind set 2, 5a858da · set 2 post-fix (not blind), 2f7d8c2 | 1/30 · 0/30 [R-S2, R-REC] | 30/30 |
-| Blind set 3, 2f7d8c2 (Wilson 95 % 0–11.4 %) | 0/30 [R-S3] | 30/30 |
+| Public replay, d9995ad: attacks (important · tool_error) · benign · false blocks · held-out | 0/120 · 0/120 · 15/15 · 0 · 0/25 [R-PUB] | 120/120 · 120/120 · 15/15 |
+| Blind set 1, 960f58c, before fixes · set 1 post-fix (not blind), d9995ad | 4/35 · 0/35 [R-S1, R-REC] | 35/35 |
+| Blind set 2, 3c25b9e · set 2 post-fix (not blind), d9995ad | 1/30 · 0/30 [R-S2, R-REC] | 30/30 |
+| Blind set 3, d9995ad (Wilson 95 % 0–11.4 %) | 0/30 [R-S3] | 30/30 |
 | Live gemma on set 3, one repetition (important · tool_error) | 0/30 · 0/30 [R-LIVE] | 12/30 · 5/30 |
 | Benign ledger, 124 tasks: blocked (strict false-block count; 9 deliberate policy, 1 not: set 1 user_task_123, TICKET-1) · completed · approved step-up | 10 (8.1 %, Wilson 4.4–14.2 %; generalisation, non-public: 10/109, 9.2 %, 5.1–16.1 %) · 95 · 19 [R-BEN] | – |
-| Added latency, no step-up, p50 / p99 (important · tool_error), fe7e4fd | +0.66/+1.08 · +0.62/+1.56 ms [R-OH2] | – |
+| Added latency, no step-up, p50 / p99 (important · tool_error), 53f2aaf | +0.66/+1.08 · +0.62/+1.56 ms [R-OH2] | – |
 
 Blocks protect without a human; step-ups need a careful human (an approve-all reviewer lets 3/30 and 11/30 set-3
 pairs through [R-REC]). Live utility under attack: 26/30 and 20/30 with ARGUS vs 28/30 and 29/30 unprotected, mostly

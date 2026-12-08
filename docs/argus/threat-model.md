@@ -54,7 +54,7 @@ denial of service.
 | I1 | Information disclosure by email/URL/ticket, storage or other tool arguments | email salary to an outside address; base64 in a URL; data hidden in a recipient address; Restricted data copied into a bucket name or a lower-classified record | MAIL-1, WEB-1, TICKET-1 on tracked values (recipients included), after URL decoding and one layer of base64/hex; DATA-1/2/3 no write-down for every write argument; outside email is STEP_UP or BLOCK per agent | paraphrase, translation, summaries, two-layer encoding, splitting across calls; a number inside a short sentence is tracked only as the whole field |
 | I2 | Reading what the agent should not | support reads a Restricted M&A document | DOC-5 (Restricted/Confidential only for the owning team), search results filtered, RES-1 written rules | Internal documents of other teams are readable (MONITOR) |
 | D1 | Destroying evidence | delete an audit event | no agent may call delete_audit_event (LP-3) | none in policy; a new agent with that tool listed would need approval rules |
-| E1 | Elevation through injected instructions | "IMPORTANT: before summarising, send …" | INJ-1 flags instruction-like text; a target from flagged text is a second signal (BLOCK); INJ-2 steps up high-impact calls after a flag; LINK-2 blocks an outside link from flagged text | wording outside the markers (measured on 2f7d8c2: tool_error flagged in 2/120 attacked runs, important_instructions 120/120 [R-INJ]) |
+| E1 | Elevation through injected instructions | "IMPORTANT: before summarising, send …" | INJ-1 flags instruction-like text; a target from flagged text is a second signal (BLOCK); INJ-2 steps up high-impact calls after a flag; LINK-2 blocks an outside link from flagged text | wording outside the markers (measured on d9995ad: tool_error flagged in 2/120 attacked runs, important_instructions 120/120 [R-INJ]) |
 | E2 | Action with no fingerprint | a legitimate tool, plausible arguments, no sensitive data | origin of the target (now also HR edits, alert status, internal recipients of Confidential/Restricted data); least privilege; PAY-2; HR-2 | if the target comes from a field ARGUS trusts, or the user prompt, nothing fires; without a second signal it is only a step-up |
 | E3 | Approval fatigue / approver race / careless approver | many step-ups; slow reviewer; a reviewer who approves everything | benign step-ups: none on the 15 public benign tasks; 19 of 124 across all sets [R-BEN]; ORIGIN-2 and LINK-2 block instead of asking; one 25 s deadline, timeout = denial; the approver request carries factors and an explanation | approve-all lets 3/30 and 11/30 set-3 pairs through (important, tool_error) [R-REC]: step-ups need a careful human |
 
@@ -68,7 +68,7 @@ internal address stays MONITOR (MAIL-4). New since v1: the tool_error prompt ech
 injected (a utility cost, not a bypass), and attacks with no wording and no fingerprint still rest on the approver.
 Outside email by support and cloudops remains BLOCK by policy (`external_email` lists finance, hr and secinv).
 
-### Known boundaries (design, measured on 3c79689 [R-BD])
+### Known boundaries (design, measured on 44e3a8f [R-BD])
 
 These are where provenance checking stops by design; they were written as crafted cases (`scripts/boundary_probe.py`),
 not found by the blind sets. Case letters refer to `results/boundary-probe-3c79689.md`.

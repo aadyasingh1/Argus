@@ -1,4 +1,4 @@
-# Dashboard evidence (code: branch `dashboard`, commit 38c4d82; mybroker/ identical to 19adcbe)
+# Dashboard evidence (code: branch `dashboard`, commit 6891f2c; mybroker/ identical to 5dd0241)
 
 Run on 2026-12-07 in a clean copy of the tree: tool server 8130-8132, ARGUS on 8230, dashboard on 8310 (live),
 8311 (clean copy, pinned) and 8312 (tampered copy, pinned). Audit key fingerprint printed at start-up:

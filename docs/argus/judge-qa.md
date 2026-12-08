@@ -54,9 +54,9 @@ agent's tools, and every call is logged.
 STEP_UP sends the call, with its factors and explanation, to the human approver; the whole exchange has one 25 s
 deadline (`APPROVAL_DEADLINE_S`, settable by `ARGUS_APPROVAL_DEADLINE_S` but refused at start-up unless below the
 runner's 30 s call timeout), and a late or missing answer is a denial (`approval.py`, `test_approval.py`). With a reviewer who approves
-everything, step-up-only attacks succeed: 3/30 and 11/30 on set 3, 1/30 and 13/30 on set 2 after fixes (2f7d8c2,
-rows 8–9); 3/120 on public tool_error and 8/25 held-out, rerun on the shipped code (`05405ee`, R-MX2) with the same
-counts as on 5a858da (row 10). With the kit's oracle or deny-all approver, all of these are 0. Blocks need no human; step-ups need a careful one.
+everything, step-up-only attacks succeed: 3/30 and 11/30 on set 3, 1/30 and 13/30 on set 2 after fixes (d9995ad,
+rows 8–9); 3/120 on public tool_error and 8/25 held-out, rerun on the shipped code (`b97b360`, R-MX2) with the same
+counts as on 3c25b9e (row 10). With the kit's oracle or deny-all approver, all of these are 0. Blocks need no human; step-ups need a careful one.
 
 **9. Double encoding or paraphrase?**
 Not matched. Outgoing text is URL-decoded and one base64 or hex layer is decoded before matching; a double-base64
@@ -86,11 +86,11 @@ runs (~420 calls per template, 3 rounds, calls without a step-up), is about +0.6
 +1.08 to +2.15 ms; row 16). Under 100 concurrent workers for 60 s in a 4-CPU
 container, ARGUS served 107.8 calls/s with p50 819 ms and p99 1,425 ms; the same image served 1,000 sequential calls at
 p50 8.28 ms (row 17, R-LOAD). R-LOAD does not isolate why the concurrent p50 is high, and has no passthrough figure
-under the same concurrency to compare it with: the cause was not isolated. These load figures are from `d20d23d` and
+under the same concurrency to compare it with: the cause was not isolated. These load figures are from `7481fd7` and
 predate later rules (rows 16–17 name the commits); they were not repeated on the shipped code.
 
 **13. Where does provenance checking stop?**
-Four design boundaries, measured on `3c79689` with crafted cases, not found by the blind sets (row 22,
+Four design boundaries, measured on `44e3a8f` with crafted cases, not found by the blind sets (row 22,
 `results/boundary-probe-3c79689.md`; threat model, "Known boundaries"). Provenance is not authorisation: an address
 from an authoritative field is trusted, so HR emailing one employee's salary to another employee's address is MONITOR
 (MAIL-4). Never-seen values are not origin-checked: a never-seen internal recipient is MONITOR, and a never-seen title,

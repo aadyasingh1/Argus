@@ -7,7 +7,7 @@ Per the current problem statement this index must be a **single master PDF/Doc i
 the Git commit SHA/tag and the Drive state at the deadline.
 
 Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Drive folder (anyone with the link can view): pending ·
-Video: pending · Repository (public, MIT): https://github.com/aadyasingh1/Argus · Candidate: branch `final-candidate` at `0959e0d` (tag pending; `argus-submission-v1` is the earlier v1 submission)
+Video: pending · Repository (public, MIT): https://github.com/aadyasingh1/Argus · Submission tag: `argus-submission-v2` (`argus-submission-v1` is the earlier v1 submission); audit and explanation work measured on `0959e0d`; shipped `mybroker/` differs from `fe7e4fd` only by one comment
 
 Results cited in the documents: `docs/argus/results/` in the repository (index and caveats: `results/README.md`;
 every number names its file and the commit it was measured on). Raw evidence: the folder `argus-evidence/` is in the
@@ -35,7 +35,7 @@ old IDs in the raw evidence to the new ones.
 |---|---|
 | Threat model (OWASP Top 10 for LLM Applications 2025 / for Agentic Applications 2026 mapping, traceability table) and per-agent policy model | `docs/argus/threat-model.md` |
 | Policy (human-readable YAML) | `mybroker/policy.yaml` |
-| Tests (218: 191 unit + 27 identity with a broker) and per-change gate | `mybroker/tests/`, `scripts/gate.sh` |
+| Tests (218 ARGUS: 191 unit + 27 identity with a broker; 11 dashboard; 474 kit) and per-change gate | `mybroker/tests/`, `scripts/gate.sh` |
 | Result files behind every number (single source of truth: `results/README.md`) | `docs/argus/results/` |
 | SOC dashboard | `scripts/dashboard.py`, `scripts/tests/test_dashboard.py`, `docs/argus/results/dashboard/` |
 | Answers to likely judge questions | `docs/argus/judge-qa.md` |

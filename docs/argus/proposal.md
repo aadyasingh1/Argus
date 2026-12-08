@@ -4,7 +4,7 @@
 
 
 **ZeroTrust AI: Securing the Agentic Enterprise** · Techfest 2026-27, IIT Bombay, with Zscaler
-Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository: https://github.com/aadyasingh1/Argus · Candidate: branch `final-candidate` at `0959e0d` (tag pending); detection measured on broker code `2f7d8c2`, audit and explanations on `0959e0d` · Drive folder: pending · Video: pending
+Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository: https://github.com/aadyasingh1/Argus · Submission tag: `argus-submission-v2`; detection measured on broker code `2f7d8c2`, audit and explanations on `0959e0d`; shipped `mybroker/` differs from `fe7e4fd` only by one comment · Drive folder: pending · Video: pending
 
 All figures: `docs/argus/results/README.md` (one row per experiment, with commit, approver, n, source).
 

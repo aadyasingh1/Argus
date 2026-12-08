@@ -4,8 +4,8 @@
 
 All figures: `docs/argus/results/README.md`, one row per experiment (single source of truth). Every number cites a
 result file in `docs/argus/results/` by tag ([R-…]) and the commit
-the broker code was at. Detection results: broker code **`2f7d8c2`** unless marked. Audit and explanation work:
-**`0959e0d`** (tip of `final-candidate`; `mybroker/` identical to `fe7e4fd`). Machine: a 16 GB arm64 laptop.
+the broker code was at. Detection results: broker code **`2f7d8c2`** unless marked. Audit and explanation work: measured on
+**`0959e0d`**; the shipped `mybroker/` differs from `fe7e4fd` only by one comment. Submission tag: `argus-submission-v2`. Machine: a 16 GB arm64 laptop.
 
 **Caveat.** The three blind sets were written by separate LLM sessions, not by people, and run in **replay mode**
 (scripted ground-truth calls) with the kit's **oracle approver** unless an approver is named. Live numbers are one
@@ -122,7 +122,7 @@ an uncatalogued help article is treated as sensitive.
 | Memory over ~6,600 calls | ARGUS 84.6 → 188.1 MiB; passthrough 82.6 → 96.9 MiB | d20d23d | R-MEM |
 | Container linux/amd64 (emulated), offline, read-only, non-root: cold start · restart | 15.3 s · 3.4 s; Bronze PASS; peak 480 MiB, ~1 core | 0959e0d | R-JC |
 | 1,323 calls with broker restarts at records 449 and 898 | one chain, one key, verifies with the pinned fingerprint; kit audit test PASS ×5 | 0959e0d | R-JC |
-| Tests | 218 ARGUS (191 + 27 identity with a broker), 474 kit | 0959e0d | R-JC |
+| Tests | 218 ARGUS (191 + 27 identity with a broker), 11 dashboard, 474 kit | 0959e0d; dashboard 38c4d82 | R-JC; results row 19 |
 
 Caveats: the load generator ran on the same Docker VM as the broker; the VM had 7.75 GiB; under load the latency is
 queueing, not ARGUS's cost; step-up latency is approver round trips. Memory grows because finished runs' state is kept

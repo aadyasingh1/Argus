@@ -95,7 +95,8 @@ not fire, so ORIGIN-1 and LINK-1 stay step-ups.
 
 ## 4. Benign ledger and rules added since v1
 
-124 benign tasks across all sets [R-BEN]: **10 blocked (8.1 %, Wilson 95 % 4.4–14.2 %), the strict false-block count**;
+124 benign tasks across all sets [R-BEN]: **10 blocked (8.1 %, Wilson 95 % 4.4–14.2 %), the strict false-block count**; without the 15 public
+tasks seen during development, 10 of 109 (9.2 %, 5.1–16.1 %), the generalisation figure;
 completed 95, approved step-up 19, failed without a block 0.
 The 57 public-shaped tasks (15 public, 20 set-2 "normal", 22 set-3 "public-like") had 0 blocks. Of the 10 blocks, 9
 are deliberate policy: LP-3 ×2 (held-out tasks needing a tool outside the agent's list), CLOUD-1 public bucket ×3,

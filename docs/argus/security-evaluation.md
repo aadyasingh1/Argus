@@ -177,3 +177,6 @@ the public suite and held-out [R-ZD]. `docs/argus/siem-sample.ndjson`: 19 ECS-st
     calls**; an attacker acting before any signal is not slowed.
 16. **Internal email with Internal data** stays MONITOR (MAIL-4); only Confidential/Restricted data triggers origin
     checks on internal recipients.
+17. **Provenance boundaries** [R-BD]: an address from an authoritative field is trusted whoever it belongs to (no
+    recipient authorisation); never-seen values (internal recipients, HR titles and notes, alert statuses) are not
+    origin-checked; a field of 7 words or fewer from a resource outsiders cannot write is not free text.

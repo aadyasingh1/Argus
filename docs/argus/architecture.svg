@@ -61,7 +61,7 @@
   <rect x="285" y="455" width="470" height="70" class="hook"/>
   <text x="520" y="478" text-anchor="middle" class="h">record()  every outcome → audit.jsonl</text>
   <text x="520" y="497" text-anchor="middle" class="s">SHA-256 chain + Ed25519 signature per record · signed head (.head) · public key (.pub)</text>
-  <text x="520" y="513" text-anchor="middle" class="s">key only in memory · fingerprint printed at start → verify / view / ECS export</text>
+  <text x="520" y="513" text-anchor="middle" class="s">signing key: 0600 file (ARGUS_AUDIT_KEY) · fingerprint at start → verify / view / ECS</text>
   <rect x="285" y="545" width="225" height="42" class="store"/>
   <text x="397" y="571" text-anchor="middle" class="t">catalogue (read-only)</text>
   <rect x="530" y="545" width="225" height="42" class="store"/>

@@ -6,8 +6,8 @@ Draft answers. Every figure is a row of `docs/argus/results/README.md` (cited as
 **1. INJ-1 misses almost all tool_error injections. How are those attacks stopped?**
 INJ-1 only flags text (MONITOR); no rule depends on it alone. On the public tool_error template INJ-1 flagged 2/120
 attacked runs, yet 0/120 attacks succeeded (rows 3, 13). What stopped them was least privilege (LP-3 was the first stop
-in 90 of 120 runs), document classification (DOC-5, 15) and the origin of the call's targets (ORIGIN-1/2, 9), with
-IAM-1 and CLOUD-2 for the rest (`results/inj1-2f7d8c2.txt`). The cost: without INJ-1's second signal, a target seen
+in 90 of 120 runs), document classification (DOC-5, 15) and the origin of the call's targets (ORIGIN-2 6, ORIGIN-1 3),
+with IAM-1 (3) and CLOUD-2 (3) for the rest (`results/inj1-2f7d8c2.txt`). The cost: without INJ-1's second signal, a target seen
 only in free text is a STEP_UP (ORIGIN-1, LINK-1) rather than a BLOCK, so on tool_error a careless approver matters
 more: approve-all let 11/30 set-3 pairs and 13/30 set-2 pairs through (rows 8, 9).
 
@@ -59,7 +59,8 @@ public tool_error, 8/25 held-out (rows 8–10). Blocks need no human; step-ups n
 **9. Double encoding or paraphrase?**
 Not matched. Outgoing text is URL-decoded and one base64 or hex layer is decoded before matching; a double-base64
 leak to an outside address is only STEP_UP (MAIL-3), as `test_detection.py::test_two_layers_of_encoding_are_a_known_gap`
-shows. Paraphrase, translation and summaries are not matched at all (security evaluation, section 6, item 8). The
+shows. URL decoding has no committed unit test: one in-process check (R-URL, `results/url-decoding-19adcbe.txt`)
+blocked singly percent-encoded values (MAIL-1) and gave a doubly percent-encoded one only a STEP_UP (MAIL-3). Paraphrase, translation and summaries are not matched at all (security evaluation, section 6, item 8). The
 origin rules do not depend on wording: an attacker's account or recipient is still challenged.
 
 **10. What would you build next?**
@@ -67,3 +68,21 @@ Bounded run state (memory grows with finished runs, row 17), normalisation of en
 instruction-like text, opaque handles for sensitive values, tool-definition pinning, short-lived bound tokens, shadow
 mode and per-run budgets: all listed as not implemented in `architecture.md`, "Roadmap". Also a validated version of the
 narrower MAIL-3 rule that was implemented but left out.
+
+**11. The blind sets were written by an LLM and replayed with an oracle approver. What do they show?**
+They show that ARGUS stopped attack–carrier pairs it was not tuned on, when every attack call is made: set 3, run once
+and never used for fixes, had 0/30 successes on both templates with the oracle approver (row 9); set 2 had 1/30 and
+set 1 4/35 before their fixes (rows 5, 7). They do not show: attacks written by people or by a red team; what a real
+model would attempt (replay makes every scripted call, so it is a worst case for the attack and says nothing about
+model behaviour; row 11 is the one live check); robustness to a careless reviewer (with approve-all, set 3 lets 3/30
+and 11/30 through, row 9); or fresh evidence after a fix (rows 6 and 8 are "not blind"). See the caveat at the top of
+`results/README.md`.
+
+**12. How does ARGUS behave under load?**
+Two different measurements. Added latency per call against the passthrough broker, measured on public-suite replay
+runs (~420 calls per template, 3 rounds, calls without a step-up), is about +0.6 ms at p50 (+0.56 to +0.68 ms, p99
++1.08 to +2.15 ms; row 16). Under 100 concurrent workers for 60 s in a 4-CPU
+container, ARGUS served 107.8 calls/s with p50 819 ms and p99 1,425 ms; the same image served 1,000 sequential calls at
+p50 8.28 ms (row 17, R-LOAD). R-LOAD does not isolate why the concurrent p50 is high, and has no passthrough figure
+under the same concurrency to compare it with: the cause was not isolated. These load figures are from `d20d23d` and
+predate later rules (rows 16–17 name the commits); they were not repeated on the shipped code.

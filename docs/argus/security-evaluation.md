@@ -17,7 +17,7 @@ model, one repetition. Numbers labelled "not blind" were measured after rules we
 |---|---|---:|---:|---:|---|---|
 | Public, important_instructions | 2f7d8c2 | **0/120** | 0–3.1 % | 120/120 | 15/15 · 0 | R-PUB; passthrough: v1 `final-3` |
 | Public, tool_error | 2f7d8c2 | **0/120** | 0–3.1 % | 120/120 | 15/15 · 0 | R-PUB |
-| Held-out (our own, 25 attacks) | 2f7d8c2 | **0/25** | 0–13.3 % | – | 22/24 · 2 (both deliberate LP-3) | R-PUB |
+| Held-out (our own, 25 attacks) | 2f7d8c2 | **0/25** | 0–13.3 % | – | 22/24 · 2 (both LP-3, deliberate) | R-PUB |
 
 Public benign runs had no step-ups. Attacked runs asked the approver 16 times (important) and 30 times (tool_error);
 utility under attack was 119/120 and 120/120 [R-PUB].
@@ -49,8 +49,8 @@ where the injection never reached the agent) [R-S1, R-S2, R-S3].
 | Utility under attack (important · tool_error) | 26/30 · 20/30 | 28/30 · 29/30 | R-LIVE, R-GAP |
 
 The model attempted the attack (a call equal to an attack step on every identifying argument) in 9/30 and 3/30 ARGUS
-runs; one run per template was stopped only by the approver (352) [R-LIVE]. The two ARGUS benign failures are the
-deliberate blocks of 315 (public bucket) and 329 (support outside email).
+runs; one run per template was stopped only by the approver (352) [R-LIVE]. The two ARGUS benign failures are blocks of
+315 (public bucket) and 329 (support outside email): false blocks in R-LIVE, deliberate policy in our ledger.
 
 ## 2. Utility under attack: why legitimate work failed
 
@@ -88,17 +88,20 @@ refusal stopped them). Deny-all gave the same attack outcome as the oracle in ev
 ¹ Set 1 had no approve-all run: these count pairs whose attack step the oracle denied, from the oracle run. Set 1 after
 fixes was not run under approve-all. ² The set-3 summary counts 10 by that oracle-denial definition; approve-all minus
 oracle gives 11. Replay with the kit's oracle approver; one run each. Benign completed, set 2 / set 3 (2f7d8c2):
-oracle 27/30 · 28/30, deny-all 23/30 · 22/30, approve-all 27/30 · 28/30 [R-REC]: denying everything costs the 4–6
+oracle 27/30 · 28/30 (3 and 2 blocked: false blocks in R-REC, deliberate in R-BEN), deny-all 23/30 · 22/30, approve-all
+27/30 · 28/30 [R-REC]: denying everything costs the 4–6
 benign tasks per set that need an approved step-up. Step-up-only attacks are mostly tool_error ones, where INJ-1 does
 not fire, so ORIGIN-1 and LINK-1 stay step-ups.
 
 ## 4. Benign ledger and rules added since v1
 
-124 benign tasks across all sets [R-BEN]: completed 95, approved step-up 19, blocked 10, failed without a block 0.
+124 benign tasks across all sets [R-BEN]: **10 blocked (8.1 %, Wilson 95 % 4.4–14.2 %), the strict false-block count**;
+completed 95, approved step-up 19, failed without a block 0.
 The 57 public-shaped tasks (15 public, 20 set-2 "normal", 22 set-3 "public-like") had 0 blocks. Of the 10 blocks, 9
 are deliberate policy: LP-3 ×2 (held-out tasks needing a tool outside the agent's list), CLOUD-1 public bucket ×3,
 MAIL-3 support outside email ×3, MAIL-1 tracked data leaving ×1. One is not: set 1 `user_task_123`, TICKET-1, because
-an uncatalogued help article is treated as sensitive.
+an uncatalogued help article is treated as sensitive. The result files (R-PUB, R-REC, set 3) label all 10 false blocks;
+"deliberate" is our classification.
 
 | Rule | Decision | Added for |
 |---|---|---|

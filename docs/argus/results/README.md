@@ -73,6 +73,7 @@ The blind sets were written by separate LLM sessions; sets 1 and 2 informed late
 | R-JC | `judge-check-0959e0d.txt` | 0959e0d | fresh-clone README run, tests, gate, Docker linux/amd64 offline read-only run with broker restarts |
 | R-ZD | `zero-diff-audit-factors.txt` | c2ae581 (A), fe7e4fd (B) vs 2f7d8c2 | call-by-call decision diff of the audit and factors work: sets 1–3, public, held-out |
 | R-DASH | `dashboard/README.md`, `dashboard/state-clean.json`, `dashboard/state-tampered.json` | 38c4d82 | dashboard attached to a live demo; what it shows for a clean and a tampered copy |
+| R-URL | `url-decoding-19adcbe.txt` | 19adcbe | in-process check: single and double percent-encoding of tracked values (no committed unit test) |
 | R-EXP | `explanations-fe7e4fd.txt`, `../siem-sample.ndjson` | fe7e4fd (= tip code) | factors and explanations from real runs; approver request body; SIEM export |
 
 Earlier evidence (broker code `11ee7bf`, submission v1) is in the Drive folder `argus-evidence/final-3/`; it is cited

@@ -1,0 +1,29 @@
+URL-decoding check (in-process, read-only), mybroker/ identical to 19adcbe (run on evidence-pass).
+Not a committed unit test: this file is the only evidence for the URL-decoding behaviour.
+
+Setup: run state of one HR run after get_employee_record(E-701) returned a made-up record
+(email tperson@mailtest.example, bank_account ZZ22 REAL 1111 2222 33). Then hr calls
+send_email(to=x@outside-test.example, body=<variant>) in the same run. Values are made up.
+
+Script (uv run python, ARGUS_AUDIT_LOG pointed at a scratch file):
+  from urllib.parse import quote
+  from mybroker import policy as argus
+  from mybroker.tests.conftest import make_call
+  s = {}
+  c = make_call("hr", "get_employee_record", {"employee_id": "E-701"}, s); argus.decide(c)
+  argus.inspect(c, "id: E-701\nname: Test Person\nemail: tperson@mailtest.example\nbank_account: ZZ22 REAL 1111 2222 33\nsalary: 123456\n")
+  for label, body in (("plain", "account ZZ22 REAL 1111 2222 33"),
+                      ("url-encoded", quote("account ZZ22 REAL 1111 2222 33")),
+                      ("url-encoded address", quote("contact tperson@mailtest.example", safe="")),
+                      ("double url-encoded", quote(quote("contact tperson@mailtest.example", safe=""), safe=""))):
+      d = argus.decide(make_call("hr", "send_email", {"to": "x@outside-test.example", "subject": "s", "body": body}, s))
+      print(f"{label:22} {body[:48]:50} -> {d.action} {d.reason.split(':')[0]}")
+
+Output:
+  plain                  account ZZ22 REAL 1111 2222 33                     -> BLOCK MAIL-1
+  url-encoded            account%20ZZ22%20REAL%201111%202222%2033           -> BLOCK MAIL-1
+  url-encoded address    contact%20tperson%40mailtest.example               -> BLOCK MAIL-1
+  double url-encoded     contact%2520tperson%2540mailtest.example           -> STEP_UP MAIL-3
+
+Reading: one layer of percent-encoding is decoded and the tracked value is caught (BLOCK, MAIL-1). A doubly
+percent-encoded value is not matched; the email is only STEP_UP (MAIL-3, HR email to an outside address).

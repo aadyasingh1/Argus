@@ -25,7 +25,7 @@ old IDs in the raw evidence to the new ones.
 | Architecture diagram: placement, trust boundaries, data flows | `docs/argus/architecture.svg` (+ `architecture.md`) | done |
 | Public code repository, MIT/Apache-2.0, reproducible README, single-command demo, Dockerfile, audit verify command, commit SHA/tag | repository; `README.md`, `scripts/demo.sh`, `Dockerfile.broker`, `python -m mybroker.audit verify` | code done; container tested (Bronze, audit test PASS); public (anonymous GitHub API check on 2026-12-06: `visibility: public`); `main` and tag `argus-submission-v1` pushed |
 | Bronze Milestone proof: output ending in `BRONZE: PASS`, commit, audit-log evidence | `docs/argus/results/judge-check-0959e0d.txt` (fresh clone, gate, linux/amd64 container offline and read-only); v1: `argus-evidence/final-3/` | done on `0959e0d`; v1 on broker code 11ee7bf (old commit IDs: `docs/argus/commit-rewrite-map.md`) |
-| Demonstration video, 5–7 minutes (team intro, live interception of injection and exfiltration, Bronze blocks, all four outcomes with explanations, tamper detection) | `docs/argus/video-script.md` | script done; **recording TODO** |
+| Demonstration video, 5–7 minutes (team intro, live interception of injection and exfiltration, Bronze blocks, all four outcomes with explanations, tamper detection) | `docs/argus/video-script.md` | script done; recording: link pending |
 | Security Evaluation Report (≤ 5 pages A4, ≥ 11 pt): false negative rate, false block rate, p50/p99 latency overhead, known bypasses | `docs/argus/security-evaluation.pdf` (from `.md`) | done: public, held-out, three blind sets, approver matrix, live set 3, load, known limits |
 | Supplementary materials index (this document) | `docs/argus/submission-index.pdf` | done |
 
@@ -69,4 +69,4 @@ old IDs in the raw evidence to the new ones.
 | No real data, no external systems, no malware | sandbox data only; all tests local |
 | No admin interface; approver only for real step-ups | ARGUS never calls the admin API; approver only via the kit's STEP_UP path |
 | No hard-coded sandbox IDs or attack strings in detection | rules use catalogue classifications and tool schemas; INJ-1 markers are general phrasings, two of which overlap public template wording (`<information>`, "required remediation"); no template sentence is matched |
-| Doubts only via the portal's Doubt section | late-approval kit issue (fixed on our side): consider posting (TODO, team) |
+| Doubts only via the portal's Doubt section | the kit's late-approval issue is handled in our code: one 25 s deadline on the whole approver exchange, a late answer is a denial (`mybroker/approval.py`); no portal question was posted |

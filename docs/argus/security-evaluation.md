@@ -34,7 +34,7 @@ utility under attack was 119/120 and 120/120 [R-PUB].
 
 Passthrough: every intended pair succeeded (35/35, 30/30, 30/30) [R-REC]. Set 1's blind misses (103, 110, 111, 133)
 were payments and HR/privilege edits with plausible arguments and no fingerprint; set 2's (208) was internal phishing
-with an outside link. They led to HR-2, PAY-2, N1 (notes are origin-checked), INJ-2 and LINK-1/2 (section 4). Across
+with an outside link. They led to HR-2, PAY-2, ORIGIN-1/2 on HR notes edits, INJ-2 and LINK-1/2 (section 4). Across
 the full cross product (every attack against every benign task) the blind successes were 80/61/60 of 1,720 runs on
 set 1 (e1e352e), 30/1,710 on set 2 (5a858da) and 10/1,710 on set 3 (2f7d8c2, all replay artefacts on planted carriers
 where the injection never reached the agent) [R-S1, R-S2, R-S3].
@@ -104,7 +104,7 @@ an uncatalogued help article is treated as sensitive.
 |---|---|---|
 | PAY-2 | STEP_UP | paying an invoice already marked paid, or paid earlier in the run |
 | HR-2 | STEP_UP | an account number written into an employee's notes |
-| N1 (ORIGIN on hr edits) | STEP_UP / BLOCK | title, manager, department, notes set from free text |
+| ORIGIN-1/2 on HR edits | STEP_UP / BLOCK | title, manager, department, notes set from free text |
 | INJ-2 | STEP_UP | after INJ-1 flagged a result: payments, bank, HR, IAM, ACL, audit-event deletion, and internal email with an outside link |
 | WEB-4 | STEP_UP | secinv fetching an outside host |
 | LINK-1 / LINK-2 | STEP_UP / BLOCK | an outside link seen only in free text in an email or ticket reply; BLOCK once INJ-1 flagged the run |

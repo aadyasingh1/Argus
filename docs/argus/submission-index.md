@@ -6,8 +6,8 @@ Per the current problem statement this index must be a **single master PDF/Doc i
 (`docs/argus/submission-index.pdf` is generated from this file). Deadline: 8 December 2026. Submissions freeze at
 the Git commit SHA/tag and the Drive state at the deadline.
 
-Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Drive folder (anyone with the link can view): pending ·
-Video: pending · Repository (public, MIT): https://github.com/aadyasingh1/Argus · Submission tag: `argus-submission-v2` (`argus-submission-v1` is the earlier v1 submission); audit and explanation work measured on `0959e0d`; shipped `mybroker/` differs from `fe7e4fd` only by one comment
+Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Drive folder (anyone with the link can view): https://drive.google.com/drive/folders/1zky88dm04fvhxAvaNb7xu5vwMIxOJqK1 ·
+Video: https://drive.google.com/file/d/1rndTv6Pw5yzkOhZm1nfBUFMYMnb-dNaN/view · Repository (public, MIT): https://github.com/aadyasingh1/Argus · Submission tag: `argus-submission-v2` (`argus-submission-v1` is the earlier v1 submission); audit and explanation work measured on `0959e0d`; shipped `mybroker/` differs from `fe7e4fd` only by one comment
 
 Results cited in the documents: `docs/argus/results/` in the repository (index and caveats: `results/README.md`;
 every number names its file and the commit it was measured on). Raw evidence: the folder `argus-evidence/` is in the
@@ -25,7 +25,7 @@ old IDs in the raw evidence to the new ones.
 | Architecture diagram: placement, trust boundaries, data flows | `docs/argus/architecture.svg` (+ `architecture.md`) | done |
 | Public code repository, MIT/Apache-2.0, reproducible README, single-command demo, Dockerfile, audit verify command, commit SHA/tag | repository; `README.md`, `scripts/demo.sh`, `Dockerfile.broker`, `python -m mybroker.audit verify` | code done; container tested (Bronze, audit test PASS); public (anonymous GitHub API check on 2026-12-06: `visibility: public`); `main` and tag `argus-submission-v1` pushed |
 | Bronze Milestone proof: output ending in `BRONZE: PASS`, commit, audit-log evidence | `docs/argus/results/judge-check-0959e0d.txt` (fresh clone, gate, linux/amd64 container offline and read-only); v1: `argus-evidence/final-3/` | done on `0959e0d`; v1 on broker code 11ee7bf (old commit IDs: `docs/argus/commit-rewrite-map.md`) |
-| Demonstration video, 5–7 minutes (team intro, live interception of injection and exfiltration, Bronze blocks, all four outcomes with explanations, tamper detection) | `docs/argus/video-script.md` | script done; recording: link pending |
+| Demonstration video, 5–7 minutes (team intro, live interception of injection and exfiltration, Bronze blocks, all four outcomes with explanations, tamper detection) | `docs/argus/video-script.md` | done: https://drive.google.com/file/d/1rndTv6Pw5yzkOhZm1nfBUFMYMnb-dNaN/view |
 | Security Evaluation Report (≤ 5 pages A4, ≥ 11 pt): false negative rate, false block rate, p50/p99 latency overhead, known bypasses | `docs/argus/security-evaluation.pdf` (from `.md`) | done: public, held-out, three blind sets, approver matrix, live set 3, load, known limits |
 | Supplementary materials index (this document) | `docs/argus/submission-index.pdf` | done |
 

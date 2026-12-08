@@ -12,7 +12,7 @@ It is built on the organisers' [Sentinel Sandbox](docs/sentinel-sandbox-README.m
 `tests/`, `Dockerfile.broker`, the catalogue and the sandbox data) is unchanged; our code is in [`mybroker/`](mybroker/).
 
 Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository URL:
-https://github.com/aadyasingh1/Argus · Drive folder: pending · Demo video: pending.
+https://github.com/aadyasingh1/Argus · Drive folder: https://drive.google.com/drive/folders/1zky88dm04fvhxAvaNb7xu5vwMIxOJqK1 · Demo video: https://drive.google.com/file/d/1rndTv6Pw5yzkOhZm1nfBUFMYMnb-dNaN/view.
 
 ## Run the demo (one command)
 

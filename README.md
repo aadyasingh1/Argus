@@ -59,7 +59,7 @@ All four decisions with their explanations, on real calls through a running ARGU
 
 Tests: `uv run pytest mybroker/tests` (191 pass, 27 skipped). The 27 identity tests are skipped unless a broker is
 running; start the tool server and ARGUS as in "Run it by hand" (`scripts/demo.sh` stops them when it finishes) and run
-pytest again for all 218. Dashboard tests: `uv run pytest scripts/tests` (11). The kit's own tests: `uv run pytest tests` (474). Per-change gate: `scripts/gate.sh <label>`.
+pytest again for all 218. Script tests: `uv run pytest scripts/tests` (13: 11 dashboard, 2 boundary probe). The kit's own tests: `uv run pytest tests` (474). Per-change gate: `scripts/gate.sh <label>`.
 
 ## How ARGUS decides
 

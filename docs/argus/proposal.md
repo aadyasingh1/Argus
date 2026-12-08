@@ -139,7 +139,8 @@ because tool_error repeats the user's request inside the injection (evaluation, 
 ## 9. Limitations and plan
 
 Known: INJ-1 flags 2/120 attacked tool_error runs [R-INJ]; attacks with no wording and no fingerprint only step up;
-the broker never sees the user's prompt; literal matching misses paraphrase and two-layer encoding; run state is kept
+the broker never sees the user's prompt; provenance is not recipient authorisation, and never-seen values and short
+fields are not origin-checked [R-BD]; literal matching misses paraphrase and two-layer encoding; run state is kept
 for finished runs (memory grows); public buckets and support/cloudops outside email are blocked by design (a narrower
 MAIL-3 rule was implemented but not validated in time and is left out). A read-only SOC dashboard (`scripts/dashboard.py`)
 is included. Next (not implemented; roadmap in `architecture.md`): bounded run state, a validated MAIL-3 narrowing,

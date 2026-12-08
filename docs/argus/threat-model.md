@@ -93,7 +93,8 @@ not found by the blind sets. Case letters refer to `results/boundary-probe-3c796
 - **Rules that BLOCK without any INJ-1 signal** (existing results only). Public tool_error, where INJ-1 flagged 2 of
   120 attacked runs [R-INJ]: the first stopping BLOCK was LP-3 in 90 runs, DOC-5 15, ORIGIN-2 6, IAM-1 3 and CLOUD-2 3,
   so at least 88, 13, 4, 1 and 1 of those runs had no flag (ORIGIN-1, 3 runs, is a step-up). Benign tasks, where the
-  ledger records no INJ rule: LP-3, CLOUD-1, MAIL-3, MAIL-1 and TICKET-1 [R-BEN]. Crafted: ORIGIN-2 (D3, D4) [R-BD].
+  ledger records no INJ rule, so these are blocks of legitimate work, not of attacks: 9 deliberate policy blocks (LP-3
+  ×2, CLOUD-1 ×3, MAIL-3 ×3, MAIL-1 ×1) and 1 false block (set 1 user_task_123, TICKET-1) [R-BEN; results row 12]. Crafted: ORIGIN-2 (D3, D4) [R-BD].
 
 ## Mapping to recognised taxonomies
 

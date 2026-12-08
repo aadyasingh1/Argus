@@ -131,8 +131,9 @@ queueing, not ARGUS's cost; step-up latency is approver round trips. Memory grow
 **Audit key continuity.** The signing key is in a 0600 file; a restart with matching log, head and key continues the
 same chain; a lost key starts a new key segment (`audit.segment` record, "unsigned continuity"); a log that disagrees
 with its head is set aside. Verify with the start-up fingerprint pinned (`--fingerprint`, comma list for segments, or
-`ARGUS_AUDIT_FINGERPRINT`); without it a wholesale replacement still passes, with a WARNING. 9 tests cover tampering,
-restart, lost key, truncation and forged segments; the restart behaviour held in the container run above [R-JC].
+`ARGUS_AUDIT_FINGERPRINT`); without it a wholesale replacement still passes, with a WARNING. The 9 tests of
+`test_audit_continuity.py` cover tampering, restart, lost key, truncation and forged segments (with the 8 cases of
+`test_audit.py`, 17 in all, results row 14); the restart behaviour held in the container run above [R-JC].
 
 **Approval and identity (v1 evidence, `final-3`, broker code 11ee7bf; the deadline code is unchanged since, only
 the request payload gained factors).** An approver answering "yes" after 45 s is denied at 25 s and the tool never

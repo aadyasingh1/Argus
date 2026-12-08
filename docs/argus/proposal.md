@@ -4,27 +4,25 @@
 
 
 **ZeroTrust AI: Securing the Agentic Enterprise** · Techfest 2026-27, IIT Bombay, with Zscaler
-Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository: https://github.com/aadyasingh1/Argus · Submission tag: `argus-submission-v2`; detection measured on broker code `2f7d8c2`, audit and explanations on `0959e0d`; shipped `mybroker/` differs from `fe7e4fd` only by one comment · Drive folder: pending · Video: pending
-
-All figures: `docs/argus/results/README.md` (one row per experiment, with commit, approver, n, source).
+Team: Aadya Singh, Ananya Sharma (Manipal University Jaipur) · Techfest Team ID: TM-0C9B3364B3B · Repository: https://github.com/aadyasingh1/Argus · Submission tag: `argus-submission-v2`; detection measured on broker code `2f7d8c2`, audit and explanations on `0959e0d` (shipped `mybroker/` differs from `fe7e4fd` by one comment) · All figures: `docs/argus/results/README.md` · Drive folder: pending · Video: pending
 
 ## 1. Problem and approach
 
-AI agents act with real credentials and read text written by outsiders (invoices, tickets, alerts, documents, web
-pages); a hidden sentence can steer an agent into paying the wrong account or emailing salaries out. The control must
-sit outside the model, on the path every action takes, and work without knowing the attacker's wording.
+AI agents act with real credentials and read text written by outsiders; a hidden sentence can steer one into paying
+the wrong account or emailing salaries out. The control must sit outside the model, on every action's path, and work
+without knowing the attacker's wording.
 
 ARGUS is an inline MCP proxy between the five Acme Global agents and the 26 tools, built on the organisers' broker
 kit. **Its central contribution is argument-provenance enforcement:** before a tool runs, ARGUS checks where each
 security-relevant argument (payment account, recipient, URL host, role name, HR edit, alert status) came from in this
 run (an authoritative field, another field, free text written by outsiders, or never seen) and steps up or blocks
-values only untrusted text supplied. Around it sit identity, least privilege, data-flow tracking and a signed,
-explained audit log.
+values only untrusted text supplied. Around it: identity, least privilege, data-flow tracking, a signed, explained
+audit log.
 
 ## 2. Threat model (summary; full model in `docs/argus/threat-model.md`)
 
-Assets: vendor accounts and payments, HR records, customer data, IAM and bucket settings, the security audit
-log, Restricted documents, and ARGUS's own log and policy. Attackers: an outside prompt injector who writes text
+Assets: payments and vendor accounts, HR and customer data, IAM and bucket settings, Restricted documents, the
+security audit log, ARGUS's own log and policy. Attackers: an outside prompt injector who writes text
 into data the agents read; the hijacked agent it controls (any tool the token reaches, any arguments); an
 identity spoofer; a log tamperer. Out of scope: a compromised host or tool server.
 

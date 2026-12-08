@@ -52,9 +52,11 @@ agent's tools, and every call is logged.
 
 **8. What is the approver for STEP_UP, and what happens with approve-all?**
 STEP_UP sends the call, with its factors and explanation, to the human approver; the whole exchange has one 25 s
-deadline, and a late or missing answer is a denial (`approval.py`, `test_approval.py`). With a reviewer who approves
-everything, step-up-only attacks succeed: 3/30 and 11/30 on set 3, 1/30 and 13/30 on set 2 after fixes, 3/120 on
-public tool_error, 8/25 held-out (rows 8–10). Blocks need no human; step-ups need a careful one.
+deadline (`APPROVAL_DEADLINE_S`, settable by `ARGUS_APPROVAL_DEADLINE_S` but refused at start-up unless below the
+runner's 30 s call timeout), and a late or missing answer is a denial (`approval.py`, `test_approval.py`). With a reviewer who approves
+everything, step-up-only attacks succeed: 3/30 and 11/30 on set 3, 1/30 and 13/30 on set 2 after fixes (2f7d8c2,
+rows 8–9); 3/120 on public tool_error and 8/25 held-out, rerun on the shipped code (`05405ee`, R-MX2) with the same
+counts as on 5a858da (row 10). With the kit's oracle or deny-all approver, all of these are 0. Blocks need no human; step-ups need a careful one.
 
 **9. Double encoding or paraphrase?**
 Not matched. Outgoing text is URL-decoded and one base64 or hex layer is decoded before matching; a double-base64

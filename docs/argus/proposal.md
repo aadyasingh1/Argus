@@ -129,7 +129,7 @@ Sources: `docs/argus/results/` (tags in brackets). Blind sets: written by LLM se
 | Blind set 2, 5a858da · set 2 post-fix (not blind), 2f7d8c2 | 1/30 · 0/30 [R-S2, R-REC] | 30/30 |
 | Blind set 3, 2f7d8c2 (Wilson 95 % 0–11.4 %) | 0/30 [R-S3] | 30/30 |
 | Live gemma on set 3, one repetition (important · tool_error) | 0/30 · 0/30 [R-LIVE] | 12/30 · 5/30 |
-| Benign ledger, 124 tasks: completed · approved step-up · blocked (9 deliberate) | 95 · 19 · 10 [R-BEN] | – |
+| Benign ledger, 124 tasks: completed · approved step-up · blocked (9 deliberate; 1 not: set 1 user_task_123, TICKET-1) | 95 · 19 · 10 [R-BEN] | – |
 | Added latency, no step-up, p50 / p99 (important · tool_error), fe7e4fd | +0.66/+1.08 · +0.62/+1.56 ms [R-OH2] | – |
 
 Blocks protect without a human; step-ups need a careful human (an approve-all reviewer lets 3/30 and 11/30 set-3
